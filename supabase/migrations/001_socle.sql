@@ -331,6 +331,20 @@ grant execute on function interne.est_membre(uuid) to authenticated;
 grant execute on function public.creer_fiche(uuid,text,jsonb), public.modifier_fiche(uuid,int,jsonb,text), public.corbeille_fiche(uuid,int,boolean),
   public.ouvrir_discussion(uuid,uuid), public.exporter_projet(uuid), public.restaurer_projet(uuid,jsonb) to authenticated;
 
+-- Images privées : dossier fermé, rangé par projet, réservé aux membres
+create function interne.membre_du_dossier(chemin text) returns boolean
+language plpgsql stable set search_path = '' as $$
+begin
+  return interne.est_membre(split_part(chemin, '/', 1)::uuid);
+exception when invalid_text_representation then return false;
+end $$;
+revoke execute on function interne.membre_du_dossier(text) from public, anon;
+grant execute on function interne.membre_du_dossier(text) to authenticated;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('medias-prives', 'medias-prives', false, 10485760, array['image/webp','image/jpeg','image/png']);
+create policy studio_lecture on storage.objects for select to authenticated using (bucket_id = 'medias-prives' and interne.membre_du_dossier(name));
+create policy studio_ajout on storage.objects for insert to authenticated with check (bucket_id = 'medias-prives' and interne.membre_du_dossier(name));
+
 -- Temps réel
 alter publication supabase_realtime add table public.entites, public.messages;
 

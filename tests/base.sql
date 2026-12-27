@@ -6,3 +6,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public to anon, authenticated, service_role;
 create publication supabase_realtime;
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-00000000000a','a@test.fr'),('00000000-0000-0000-0000-00000000000b','b@test.fr'),('00000000-0000-0000-0000-00000000000c','intrus@test.fr');
+create schema storage; grant usage on schema storage to anon, authenticated, service_role;
+create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+alter table storage.objects enable row level security; grant all on storage.objects to anon, authenticated;

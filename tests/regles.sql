@@ -31,7 +31,13 @@ select 'meme discussion', ouvrir_discussion('10000000-0000-0000-0000-00000000000
 insert into messages(projet_id,discussion_id,auteur,texte) values ('10000000-0000-0000-0000-000000000000',:'d',:'A','Salut');
 select t_refuse(format('insert into messages(projet_id,discussion_id,auteur,texte) values (''10000000-0000-0000-0000-000000000000'',%L,%L,''faux'')',:'d',:'B'),'row-level security');
 select t_refuse('select restaurer_projet(''10000000-0000-0000-0000-000000000000'', exporter_projet(''10000000-0000-0000-0000-000000000000''))','PROJET_NON_VIDE');
+insert into storage.objects(bucket_id,name) values ('medias-prives','10000000-0000-0000-0000-000000000000/affiche.jpg');
+select set_config('request.jwt.claim.sub',:'B',false);
+select 'image vue par le cousin :', count(*) from storage.objects;
 select set_config('request.jwt.claim.sub',:'C',false);
+select 'image vue par un intrus :', count(*) from storage.objects;
+select t_refuse('insert into storage.objects(bucket_id,name) values (''medias-prives'',''10000000-0000-0000-0000-000000000000/x.jpg'')','row-level security');
+select t_refuse('insert into storage.objects(bucket_id,name) values (''medias-prives'',''nimporte/x.jpg'')','row-level security');
 select 'vu par un intrus :', (select count(*) from entites)+(select count(*) from entites_privees)+(select count(*) from messages)+(select count(*) from revisions)+(select count(*) from liens)+(select count(*) from membres where projet_id::text like '1%')+(select count(*) from projets where titre='Test');
 select t_refuse('select exporter_projet(''10000000-0000-0000-0000-000000000000'')','ACCES_REFUSE');
 select t_refuse(format('select modifier_fiche(%L,2,''{}'')',:'p'),'ACCES_REFUSE');
@@ -42,6 +48,7 @@ select t_refuse('insert into membres values (''10000000-0000-0000-0000-000000000
 update projets set titre='pirate' where titre='Test';
 reset role; set role anon; select set_config('request.jwt.claim.sub','',false);
 select t_refuse('select * from entites','permission denied');
+select 'image vue sans compte :', count(*) from storage.objects;
 select t_refuse('select exporter_projet(''10000000-0000-0000-0000-000000000000'')','permission denied');
 reset role;
 select 'titre intact :', titre from projets where id::text like '1%';

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
 // Affiche d'accueil : la rade, la colline et un cadran à treize heures.
 const PI2 = Math.PI * 2;
 const toits = [[0, 62], [34, 78], [72, 56], [112, 84], [150, 66], [196, 90], [240, 60], [286, 74], [820, 70], [866, 92], [908, 64], [950, 86], [1000, 58], [1046, 76], [1096, 66], [1150, 88]];
@@ -29,4 +31,21 @@ export function Affiche({ titre, sousTitre }: { titre: string; sousTitre: string
 }
 export function Cadran({ lettre }: { lettre: string }) {
   return <svg className="cadran" viewBox="0 0 160 130" aria-hidden="true">{Array.from({ length: 13 }, (_, i) => { const a = (i / 13) * PI2 - Math.PI / 2; return <line key={i} x1={80 + Math.cos(a) * 50} y1={65 + Math.sin(a) * 50} x2={80 + Math.cos(a) * 57} y2={65 + Math.sin(a) * 57} />; })}<circle cx="80" cy="65" r="57" /><text x="80" y="66" textAnchor="middle" dominantBaseline="central">{lettre}</text></svg>;
+}
+
+// Affiche officielle, gardée dans le dossier privé. Le titre est déjà dans l'image.
+export function AffichePrivee({ chemin, titre, sousTitre }: { chemin: string; titre: string; sousTitre: string }) {
+  const [url, setUrl] = useState(''), [rate, setRate] = useState(false);
+  useEffect(() => { let u = '', actif = true; setRate(false); api.affiche(chemin).then((b) => { if (actif) { u = URL.createObjectURL(b); setUrl(u); } }).catch(() => { if (actif) setRate(true); }); return () => { actif = false; if (u) URL.revokeObjectURL(u); }; }, [chemin]);
+  if (rate) return <Affiche titre={titre} sousTitre={sousTitre} />;
+  return <header className="affiche officielle">{url ? <img src={url} alt={titre} /> : <span className="vide" />}<div><p>{sousTitre}</p></div></header>;
+}
+export async function reduireImage(f: File): Promise<Blob> {
+  const u = URL.createObjectURL(f);
+  try {
+    const i = new Image(); i.src = u; await i.decode();
+    const r = Math.min(1, 1600 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * r); c.height = Math.round(i.height * r);
+    const g = c.getContext('2d')!; g.fillStyle = '#04182a'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
+    return await new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('Image illisible.'))), 'image/jpeg', 0.88));
+  } catch { throw new Error('Cette image ne peut pas être lue.'); } finally { URL.revokeObjectURL(u); }
 }

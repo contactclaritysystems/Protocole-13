@@ -47,6 +47,13 @@ export const api = {
   messages: async (d: string, avant?: string) => { let q = sb.from('messages').select('*').eq('discussion_id', d); if (avant) q = q.lt('cree_le', avant); return (await ok<Message[]>(q.order('cree_le', { ascending: false }).limit(60))).reverse(); },
   derniers: (p: string) => ok<Message[]>(sb.from('messages').select('*').eq('projet_id', p).order('cree_le', { ascending: false }).limit(3)),
   envoyer: async (p: string, d: string, auteur: string, id: string, texte: string) => { const { error } = await sb.from('messages').insert({ id, projet_id: p, discussion_id: d, auteur, texte }); if (error && (error as { code?: string }).code !== '23505') throw traduire(error); },
+  // L'affiche est lue avec le compte connecté : aucun lien public n'existe
+  affiche: async (chemin: string) => { const { data, error } = await sb.storage.from('medias-prives').download(chemin); if (error || !data) throw traduire(error); return data; },
+  changerAffiche: async (p: Projet, image: Blob) => {
+    const chemin = `${p.id}/affiche-${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from('medias-prives').upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '0' }); if (error) throw traduire(error);
+    return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...p.donnees, affiche: chemin } }).eq('id', p.id).select()))[0];
+  },
   exporter: (p: string) => ok<Record<string, unknown>>(sb.rpc('exporter_projet', { p_projet: p })),
   restaurer: (p: string, contenu: object) => ok<{ fiches: number; versions: number; messages: number }>(sb.rpc('restaurer_projet', { p_projet: p, p: contenu })),
   noterSauvegarde: async (p: string, auteur: string, empreinte: string, nombre_fiches: number) => { const { error } = await sb.from('sauvegardes').insert({ projet_id: p, auteur, empreinte, nombre_fiches }); if (error) throw traduire(error); },

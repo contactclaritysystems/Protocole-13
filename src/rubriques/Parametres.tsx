@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { reduireImage } from '../composants/Affiche';
 import { api, sb, traduire } from '../lib/api';
 import { effacerBrouillons, nombreBrouillons } from '../lib/appareil';
 import { chiffrer, dechiffrer } from '../lib/sauvegarde';
 import { useStudio } from '../lib/studio';
 
 export function Parametres() {
-  const { projet, moi, nom, fiches, enDirect, dire, relire } = useStudio();
+  const { projet, moi, nom, fiches, enDirect, dire, relire, majProjet } = useStudio();
   const [m1, setM1] = useState(''), [m2, setM2] = useState(''), [mr, setMr] = useState(''), [mdp, setMdp] = useState(''), [fichier, setFichier] = useState<File | null>(null), [occupe, setOccupe] = useState(''), [theme, setTheme] = useState(document.documentElement.dataset.theme ?? '');
   const faire = async (quoi: string, f: () => Promise<void>) => { setOccupe(quoi); try { await f(); } catch (e) { dire(e instanceof Error && !('code' in e) ? e.message : traduire(e).message); } setOccupe(''); };
   const sauver = () => faire('sauver', async () => {
@@ -18,6 +19,8 @@ export function Parametres() {
   });
   return <section className="page"><h1>Paramètres et sauvegardes</h1>
     <p className="gris">Connecté : {nom(moi)}. {enDirect ? 'Synchronisation en direct.' : 'Temps réel coupé, mise à jour toutes les 20 secondes.'}</p>
+    <h2>Affiche d’accueil</h2><p>Visible seulement par les membres connectés. L’image est rangée dans le dossier privé, jamais dans GitHub.</p>
+    <label className="choix-image"><span>{occupe === 'affiche' ? 'Envoi…' : projet.donnees.affiche ? 'Changer l’affiche' : 'Choisir l’affiche'}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!occupe} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) faire('affiche', async () => { majProjet(await api.changerAffiche(projet, await reduireImage(f))); dire('Affiche enregistrée'); }); }} /></label>
     <h2>Sauvegarde complète</h2><p>Fiches, espace privé, liens, versions et discussions, dans un fichier chiffré. Sans le mot de passe, personne ne pourra le relire, même toi : note-le.</p>
     <form className="champs" onSubmit={(e) => { e.preventDefault(); sauver(); }}><label>Mot de passe (12 caractères minimum)<input type="password" autoComplete="new-password" minLength={12} required value={m1} onChange={(e) => setM1(e.target.value)} /></label><label>Répéter<input type="password" autoComplete="new-password" required value={m2} onChange={(e) => setM2(e.target.value)} /></label>
       <div className="barre plein"><button className="fort" disabled={!!occupe || m1.length < 12 || m1 !== m2}>{occupe === 'sauver' ? 'Création…' : 'Créer la sauvegarde'}</button></div></form>
