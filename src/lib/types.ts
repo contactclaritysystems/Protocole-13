@@ -1,0 +1,31 @@
+export type Donnees = Record<string, string>;
+export interface Fiche {
+  id: string; projet_id: string; type: string; parent_id: string | null; titre: string; resume: string; donnees: Donnees;
+  tags: string[]; statut: string; visibilite: string; ordre: number; version: number;
+  modifie_par: string | null; cree_le: string; maj: string; supprime_le: string | null;
+}
+export interface Revision { id: string; entite_id: string; version: number; action: string; avant: Partial<Fiche> | null; apres: Partial<Fiche>; auteur: string | null; cree_le: string }
+export interface Message { id: string; discussion_id: string; auteur: string | null; texte: string; cree_le: string }
+export interface Membre { projet_id: string; user_id: string; nom: string }
+export interface Projet { id: string; titre: string; donnees: Donnees; plafond_ia_mensuel: number }
+
+export const STATUTS: Record<string, string> = { idee: 'Idée', a_verifier: 'À vérifier', proposition: 'Proposition', discussion: 'En discussion', a_valider: 'À valider', valide: 'Validé', refuse: 'Refusé', archive: 'Archivé' };
+export const VISIBILITES: Record<string, string> = { createurs: 'Réservé aux créateurs', public: 'Connu du public' };
+
+export interface Champ { cle: string; nom: string; long?: boolean; choix?: string[] }
+export interface TypeContenu { nom: string; pluriel: string; nouveau: string; parent?: string; enfant?: string; champs: Champ[] }
+const notes: Champ = { cle: 'notes', nom: 'Notes', long: true };
+export const TYPES: Record<string, TypeContenu> = {
+  personnage: { nom: 'Personnage', pluriel: 'Personnages', nouveau: 'Nouveau personnage', champs: [
+    { cle: 'categorie', nom: 'Catégorie', choix: ['Héros principal', 'Allié', 'Antagoniste', 'Personnage secondaire', 'Créature', 'Version alternative'] },
+    { cle: 'age', nom: 'Âge au début de l’histoire' }, { cle: 'role', nom: 'Rôle' }, { cle: 'signature', nom: 'Signature' },
+    { cle: 'personnalite', nom: 'Personnalité', long: true }, notes] },
+  univers: { nom: 'Univers', pluriel: 'Univers', nouveau: 'Nouvel élément', champs: [
+    { cle: 'categorie', nom: 'Catégorie', choix: ['Réalité', 'Lieu', 'Signature', 'Loi de l’univers', 'Organisation', 'Créature', 'Objet', 'Symbole', 'Événement historique', 'Mystère', 'Question non résolue'] }, { cle: 'description', nom: 'Description', long: true }, notes] },
+  saison: { nom: 'Saison', pluriel: 'Saisons', nouveau: 'Nouvelle saison', enfant: 'chapitre', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'histoire', nom: 'Histoire détaillée', long: true }, { cle: 'enjeux', nom: 'Enjeux', long: true }, notes] },
+  chapitre: { nom: 'Chapitre', pluriel: 'Chapitres', nouveau: 'Nouveau chapitre', parent: 'saison', enfant: 'episode', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'histoire', nom: 'Histoire détaillée', long: true }, notes] },
+  episode: { nom: 'Épisode', pluriel: 'Épisodes', nouveau: 'Nouvel épisode', parent: 'chapitre', enfant: 'scene', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'duree', nom: 'Durée cible' }, { cle: 'scenario', nom: 'Scénario', long: true }, notes] },
+  scene: { nom: 'Scène', pluriel: 'Scènes', nouveau: 'Nouvelle scène', parent: 'episode', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'action', nom: 'Actions', long: true }, { cle: 'dialogues', nom: 'Dialogues', long: true }, notes] },
+  video: { nom: 'Vidéo', pluriel: 'Vidéos', nouveau: 'Nouvelle vidéo', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'type', nom: 'Type', choix: ['Teaser', 'Présentation de personnage', 'Bande-annonce', 'Épisode', 'Extrait', 'Vidéo promotionnelle', 'Making-of'] }, { cle: 'objectif', nom: 'Objectif' }, { cle: 'duree', nom: 'Durée cible' }, { cle: 'format', nom: 'Format', choix: ['9:16', '16:9', '1:1'] }, { cle: 'script', nom: 'Script', long: true }, notes] },
+};
+export const nomChamp = (type: string, cle: string): string => ({ titre: 'Titre', resume: 'Résumé', statut: 'Statut', visibilite: 'Visibilité', tags: 'Tags', parent_id: 'Rattachement', ordre: 'Ordre', corbeille: 'Corbeille' } as Record<string, string>)[cle] ?? TYPES[type]?.champs.find((c) => c.cle === cle)?.nom ?? cle;

@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { Cadran } from '../composants/Affiche';
+import { Ajout, LienFiche, Statut } from '../composants/Fiche';
+import { Fil } from '../composants/Fil';
+import { useStudio } from '../lib/studio';
+import { STATUTS, TYPES, type Fiche } from '../lib/types';
+
+export function Liste({ type }: { type: string }) {
+  const { fiches } = useStudio();
+  const [q, setQ] = useState(''), [s, setS] = useState('');
+  const T = TYPES[type], l = fiches.filter((f) => f.type === type && !f.supprime_le && (!s || f.statut === s) && (!q || (f.titre + ' ' + f.resume + ' ' + Object.values(f.donnees).join(' ')).toLowerCase().includes(q.toLowerCase())));
+  return <section className="page"><h1>{type === 'saison' ? 'Histoire' : T.pluriel}</h1><Ajout type={type} />
+    <div className="ligne"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher" /><select value={s} onChange={(e) => setS(e.target.value)} aria-label="Statut"><option value="">Tous les statuts</option>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
+    {type === 'personnage' ? <div className="heros">{l.map((f) => <a key={f.id} href={'#/fiche/' + f.id}><Cadran lettre={f.titre[0]} /><strong>{f.titre}</strong><span>{[f.donnees.age && f.donnees.age + ' ans', f.donnees.signature].filter(Boolean).join(', ') || 'À définir'}</span><Statut s={f.statut} /></a>)}</div>
+      : l.map((f) => type === 'saison' ? <Branche key={f.id} f={f} /> : <LienFiche key={f.id} f={f} />)}
+    {type === 'saison' && <Orphelins />}
+    {!l.length && <p className="gris">{q || s ? 'Aucun résultat.' : 'Rien ici pour l’instant.'}</p>}</section>;
+}
+function Branche({ f }: { f: Fiche }) {
+  const { fiches } = useStudio(), e = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
+  return <div className="branche"><LienFiche f={f} />{e.length > 0 && <details><summary>{e.length} {TYPES[e[0].type][e.length > 1 ? 'pluriel' : 'nom'].toLowerCase()}</summary>{e.map((x) => <Branche key={x.id} f={x} />)}</details>}</div>;
+}
+function Orphelins() {
+  const { fiches } = useStudio(), l = fiches.filter((f) => TYPES[f.type]?.parent && !f.parent_id && !f.supprime_le);
+  return l.length ? <><h2>Sans rattachement</h2>{l.map((f) => <LienFiche key={f.id} f={f} />)}</> : null;
+}
+export function Corbeille() {
+  const { fiches } = useStudio(), l = fiches.filter((f) => f.supprime_le);
+  return <section className="page"><h1>Corbeille</h1><p className="gris">Rien n’est effacé définitivement. Ouvre une fiche pour la récupérer.</p>{l.map((f) => <LienFiche key={f.id} f={f} />)}{!l.length && <p>La corbeille est vide.</p>}</section>;
+}
+export const Discussion = () => <section className="page"><h1>Discussion</h1><Fil entite={null} /></section>;
+export const Plus = () => <section className="page"><h1>Plus</h1>{[['liste/univers', 'Univers'], ['discussion', 'Discussion'], ['corbeille', 'Corbeille'], ['parametres', 'Paramètres et sauvegardes']].map(([h, n]) => <a key={h} className="lien-fiche" href={'#/' + h}><strong>{n}</strong></a>)}</section>;

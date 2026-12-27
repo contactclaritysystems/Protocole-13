@@ -1,0 +1,103 @@
+import { useEffect, useState } from 'react';
+import { api, traduire } from '../lib/api';
+import { quand, useStudio } from '../lib/studio';
+import { nomChamp, STATUTS, TYPES, VISIBILITES, type Donnees, type Fiche, type Revision } from '../lib/types';
+import { garderBrouillon, lireBrouillon } from '../lib/appareil';
+import { Fil } from './Fil';
+
+interface Edition { titre: string; resume: string; statut: string; visibilite: string; parent_id: string | null; donnees: Donnees }
+const extraire = (f: Fiche): Edition => ({ titre: f.titre, resume: f.resume, statut: f.statut, visibilite: f.visibilite, parent_id: f.parent_id, donnees: f.donnees });
+const plat = (e: Partial<Edition>) => ({ titre: e.titre ?? '', resume: e.resume ?? '', statut: e.statut ?? '', visibilite: e.visibilite ?? '', parent_id: e.parent_id ?? '', ...(e.donnees ?? {}) }) as Record<string, string>;
+type Brouillon = { version: number; e: Edition };
+
+export function PageFiche({ id }: { id: string }) {
+  const { fiches, membres, nom } = useStudio();
+  const f = fiches.find((x) => x.id === id);
+  const [onglet, setOnglet] = useState('fiche');
+  if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
+  const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
+  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
+  return <section className="page">
+    <a className="retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)}>{parent ? parent.titre : T.parent ? 'Histoire' : T.pluriel}</a>
+    <h1>{f.titre}</h1>
+    <p className="gris">{T.nom}. Version {f.version}, {membres.length > 1 ? nom(f.modifie_par) + ', ' : ''}{quand(f.maj)}</p>
+    <div className="onglets" role="tablist">{onglets.map(([c, n]) => <button key={c} role="tab" aria-selected={onglet === c} onClick={() => setOnglet(c)}>{n}</button>)}</div>
+    {onglet === 'fiche' && <><Editeur key={f.id} f={f} />{T.enfant && <div className="enfants"><h2>{TYPES[T.enfant].pluriel}</h2><Ajout type={T.enfant} parent={f.id} />{enfants.map((x) => <LienFiche key={x.id} f={x} />)}</div>}</>}
+    {onglet === 'prive' && <Prive f={f} />}
+    {onglet === 'discussion' && <Fil entite={f.id} />}
+    {onglet === 'historique' && <Historique f={f} />}
+  </section>;
+}
+
+export function LienFiche({ f }: { f: Fiche }) {
+  return <a className="lien-fiche" href={'#/fiche/' + f.id}><strong>{f.donnees.numero ? f.donnees.numero + '. ' : ''}{f.titre}</strong><Statut s={f.statut} />{f.resume && <span className="gris deux">{f.resume}</span>}</a>;
+}
+export const Statut = ({ s }: { s: string }) => <span className={'statut ' + s}>{STATUTS[s]}</span>;
+
+export function Ajout({ type, parent = null }: { type: string; parent?: string | null }) {
+  const { projet, poser, dire } = useStudio();
+  const [t, setT] = useState(''), [occupe, setOccupe] = useState(false);
+  return <form className="ligne" onSubmit={async (e) => { e.preventDefault(); if (!t.trim() || occupe) return; setOccupe(true); try { poser(await api.creer(projet.id, type, { titre: t.trim(), parent_id: parent })); setT(''); dire('Fiche créée'); } catch (x) { dire(traduire(x).message); } setOccupe(false); }}>
+    <input value={t} onChange={(e) => setT(e.target.value)} placeholder={TYPES[type].nouveau} aria-label={TYPES[type].nouveau} maxLength={300} /><button className="fort" disabled={occupe || !t.trim()}>Ajouter</button></form>;
+}
+
+function Editeur({ f }: { f: Fiche }) {
+  const { fiches, poser, dire, nom, moi, projet } = useStudio();
+  const T = TYPES[f.type];
+  const [b, setB] = useState<Brouillon | null>(() => lireBrouillon<Brouillon>(moi, f.id));
+  const [occupe, setOccupe] = useState(false), [sur, setSur] = useState(false);
+  const base = extraire(f), e = b?.e ?? base, conflit = !!b && b.version !== f.version;
+  const poserB = (n: Brouillon | null) => { setB(n); garderBrouillon(moi, f.id, n); };
+  const change = (x: Partial<Edition>) => poserB({ version: b?.version ?? f.version, e: { ...e, ...x } });
+  const enregistrer = async () => {
+    setOccupe(true);
+    try { poser(await api.modifier(f, { ...e, donnees: { ...f.donnees, ...e.donnees } })); poserB(null); dire('Enregistré'); }
+    catch (x) { const r = traduire(x); if (r.code === 'CONFLIT') { try { poser(await api.fiche(f.id)); } catch { /* le message suffit */ } } dire(r.message); }
+    setOccupe(false);
+  };
+  if (conflit) {
+    const a = plat(base), m = plat(e), diff = [...new Set([...Object.keys(a), ...Object.keys(m)])].filter((k) => (a[k] ?? '') !== (m[k] ?? ''));
+    const prendre = (k: string) => { const n: Edition = { ...e, donnees: { ...e.donnees } }; if (k in base) (n as unknown as Record<string, unknown>)[k] = (base as unknown as Record<string, unknown>)[k]; else n.donnees[k] = base.donnees[k] ?? ''; poserB({ ...b!, e: n }); };
+    return <div className="conflit"><h2>Deux versions à départager</h2><p>{nom(f.modifie_par)} a enregistré cette fiche pendant que tu écrivais. Rien n’est perdu.</p>
+      {diff.map((k) => <div key={k} className="compare"><h3>{nomChamp(f.type, k)}</h3><div><b>Version enregistrée</b><p>{a[k] || 'Vide'}</p></div><div className="moi"><b>Ton texte</b><p>{m[k] || 'Vide'}</p></div><button onClick={() => prendre(k)}>Prendre la version enregistrée</button></div>)}
+      <div className="ligne"><button className="fort" onClick={() => poserB(diff.length ? { version: f.version, e } : null)}>{diff.length ? 'Garder mes textes restants' : 'Terminer'}</button><button onClick={() => poserB(null)}>Abandonner mon brouillon</button></div></div>;
+  }
+  const parents = T.parent ? fiches.filter((x) => x.type === T.parent && !x.supprime_le) : [];
+  return <form className="champs" onSubmit={(x) => { x.preventDefault(); enregistrer(); }}>
+    <label className="plein">Titre<input required maxLength={300} value={e.titre} onChange={(x) => change({ titre: x.target.value })} /></label>
+    <label>Statut<select value={e.statut} onChange={(x) => change({ statut: x.target.value })}>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+    <label>Visibilité<select value={e.visibilite} onChange={(x) => change({ visibilite: x.target.value })}>{Object.entries(VISIBILITES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+    {T.parent && <label>{TYPES[T.parent].nom}<select value={e.parent_id ?? ''} onChange={(x) => change({ parent_id: x.target.value || null })}><option value="">Aucun rattachement</option>{parents.map((x) => <option key={x.id} value={x.id}>{x.titre}</option>)}</select></label>}
+    <label className="plein">Résumé<textarea rows={3} value={e.resume} onChange={(x) => change({ resume: x.target.value })} /></label>
+    {T.champs.map((c) => { const v = e.donnees[c.cle] ?? '', maj = (t: string) => change({ donnees: { ...e.donnees, [c.cle]: t } });
+      return <label key={c.cle} className={c.long ? 'plein' : ''}>{c.nom}{c.long ? <textarea rows={5} value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} /> : c.choix ? <select value={v} onChange={(x) => maj(x.target.value)}><option value="">À définir</option>{[...new Set([...c.choix, ...(projet.donnees[`choix_${f.type}_${c.cle}`]?.split('|') ?? []), ...(v ? [v] : [])])].map((o) => <option key={o}>{o}</option>)}</select> : <input value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} />}</label>; })}
+    <div className="barre plein"><button className="fort" disabled={!b || occupe}>Enregistrer</button>{b && <button type="button" onClick={() => poserB(null)}>Annuler</button>}<span className="gris">{b ? 'Brouillon gardé sur cet appareil' : ''}</span>
+      {!b && (f.supprime_le ? <button type="button" onClick={async () => { try { poser(await api.corbeille(f, false)); dire('Fiche récupérée'); } catch (x) { dire(traduire(x).message); } }}>Sortir de la corbeille</button> :
+        <button type="button" className="fin" onClick={async () => { if (!sur) { setSur(true); return; } setSur(false); try { poser(await api.corbeille(f, true)); dire('Mise à la corbeille'); } catch (x) { dire(traduire(x).message); } }}>{sur ? 'Confirmer la mise à la corbeille' : 'Mettre à la corbeille'}</button>)}</div>
+  </form>;
+}
+
+function Prive({ f }: { f: Fiche }) {
+  const { dire } = useStudio();
+  const [d, setD] = useState<Donnees | null>(null), [existe, setExiste] = useState(false);
+  useEffect(() => { api.prive(f.id).then((x) => { setExiste(!!x); setD(x ?? {}); }).catch((x) => dire(traduire(x).message)); }, [f.id, dire]);
+  if (!d) return <p className="attente">Ouverture…</p>;
+  return <form className="champs" onSubmit={async (e) => { e.preventDefault(); try { await api.enregistrerPrive(f, d, existe); setExiste(true); dire('Enregistré'); } catch (x) { dire(traduire(x).message); } }}>
+    <p className="plein gris">Visible par les deux créateurs seulement. Jamais transmis à une IA, ni ajouté à l’historique.</p>
+    <label>Prénom réel<input autoComplete="off" name="p1" value={d.prenom_reel ?? ''} onChange={(e) => setD({ ...d, prenom_reel: e.target.value })} /></label>
+    <label className="plein">Personnalité réelle<textarea autoComplete="off" rows={5} value={d.personnalite_reelle ?? ''} onChange={(e) => setD({ ...d, personnalite_reelle: e.target.value })} /></label>
+    <div className="barre plein"><button className="fort">Enregistrer</button></div></form>;
+}
+
+const ACTIONS: Record<string, string> = { creation: 'Création', modification: 'Modification', restauration: 'Ancienne version rétablie', corbeille: 'Mise à la corbeille', sortie_corbeille: 'Sortie de la corbeille' };
+function Historique({ f }: { f: Fiche }) {
+  const { nom, poser, dire } = useStudio();
+  const [l, setL] = useState<Revision[] | null>(null);
+  useEffect(() => { api.revisions(f.id).then(setL).catch((x) => dire(traduire(x).message)); }, [f.id, f.version, dire]);
+  if (!l) return <p className="attente">Lecture…</p>;
+  return <ol className="historique">{l.map((r) => { const a = plat((r.avant ?? {}) as Partial<Edition>), p = plat(r.apres as Partial<Edition>);
+    const diff = r.avant ? Object.keys({ ...a, ...p }).filter((k) => (a[k] ?? '') !== (p[k] ?? '')) : [];
+    return <li key={r.id}><strong>Version {r.version}. {ACTIONS[r.action] ?? r.action}</strong><span className="gris">{nom(r.auteur)}, {quand(r.cree_le)}</span>
+      {diff.map((k) => <div className="compare" key={k}><h3>{nomChamp(f.type, k)}</h3><div><b>Avant</b><p>{a[k] || 'Vide'}</p></div><div className="moi"><b>Après</b><p>{p[k] || 'Vide'}</p></div></div>)}
+      {r.version !== f.version && <button onClick={async () => { const x = r.apres as unknown as Edition; try { poser(await api.modifier(f, { titre: x.titre, resume: x.resume, statut: x.statut, visibilite: x.visibilite, donnees: x.donnees, parent_id: x.parent_id }, 'restauration')); dire('Version ' + r.version + ' rétablie'); } catch (e) { dire(traduire(e).message); } }}>Rétablir cette version</button>}</li>; })}</ol>;
+}
