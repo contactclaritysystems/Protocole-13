@@ -3,7 +3,7 @@ import { garderBrouillon, lireBrouillon } from '../lib/appareil';
 import { api, Erreur, traduire } from '../lib/api';
 import { useStudio } from '../lib/studio';
 import type { Fiche } from '../lib/types';
-import { CreerImage } from './Prompts';
+import { CreerImage, PromptsGardes } from './Prompts';
 import { Cadran, reduireImage } from './Affiche';
 
 // Les images sont lues avec le compte connecté et gardées en mémoire le temps de la visite, jamais sur l'appareil
@@ -64,6 +64,7 @@ export function Galerie({ f }: { f: Fiche }) {
   });
   return <div className="enfants">
     <CreerImage f={f} />
+    <PromptsGardes cle={f.id} />
     <p className="gris">Dessins et créations seulement, pas de vraies photos des enfants.</p>
     <label className="choix-image"><span>{occupe || 'Ajouter des images'}</span><input type="file" multiple accept="image/*" disabled={!!occupe} onChange={(e) => { const x = [...(e.target.files ?? [])]; e.target.value = ''; if (x.length) ajouter(x); }} /></label>
     <div className="galerie">{l.map((c, i) => <figure key={c}>

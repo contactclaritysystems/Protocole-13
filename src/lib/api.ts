@@ -56,7 +56,7 @@ export const api = {
   changerAffiche: async (p: Projet, image: Blob) => {
     const chemin = `${p.id}/affiche-${crypto.randomUUID()}.jpg`;
     const { error } = await sb.storage.from('medias-prives').upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '0' }); if (error) throw traduire(error);
-    return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...p.donnees, affiche: chemin } }).eq('id', p.id).select()))[0];
+    return api.reglerProjet(p.id, { affiche: chemin });
   },
   // Ajoute les réglages manquants sans remplacer ceux qui existent (relus juste avant)
   completerProjet: async (id: string, ajout: Record<string, string>) => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...ajout, ...p.donnees } }).eq('id', id).select()))[0]; },
@@ -65,7 +65,8 @@ export const api = {
   depenseIA: async (p: string) => { const d = new Date(); return (await ok<{ cout: number }[]>(sb.from('avis_ia').select('cout').eq('projet_id', p).gte('cree_le', new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString()))).reduce((s, x) => s + Number(x.cout), 0); },
   listeCreations: (p: string, mode: string) => ok<Creation[]>(sb.from('avis_ia').select('id,auteur,etat,cout,cree_le,contenu').eq('projet_id', p).eq('question', '#' + mode).order('cree_le', { ascending: false }).limit(5)),
   demanderHeros: (projet: string, mode: string, heros: { id: string; texte?: string }[]) => api.appelerIA({ projet, fiche: mode, heros }),
-  reglerProjet: async (id: string, change: Record<string, string>) => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...p.donnees, ...change } }).eq('id', id).select()))[0]; },
+  // Repart toujours des réglages du moment ; « null » retire un réglage
+  reglerProjet: async (id: string, change: Record<string, string | null>): Promise<Projet> => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: Object.fromEntries(Object.entries({ ...p.donnees, ...change }).filter(([, v]) => v !== null)) }).eq('id', id).select()))[0]; },
   demanderAvis: (projet: string, fiche: string | null, question: string) => api.appelerIA({ projet, fiche, question }),
   appelerIA: async (body: Record<string, unknown>): Promise<void> => {
     const { error } = await sb.functions.invoke('avis-ia', { body });
