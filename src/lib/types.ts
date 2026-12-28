@@ -16,6 +16,7 @@ export interface Champ { cle: string; nom: string; long?: boolean; choix?: strin
 export interface TypeContenu { nom: string; pluriel: string; nouveau: string; parent?: string; enfant?: string; champs: Champ[] }
 const notes: Champ = { cle: 'notes', nom: 'Notes', long: true };
 export const TYPES: Record<string, TypeContenu> = {
+  decision: { nom: 'Décision', pluriel: 'Décisions', nouveau: 'Nouvelle question à trancher', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'actuel', nom: 'Version actuelle', long: true }, { cle: 'propose', nom: 'Nouvelle version proposée', long: true }, { cle: 'effets', nom: 'Ce que cela change', long: true }, { cle: 'reponse', nom: 'Vos réponses', long: true }, notes] },
   personnage: { nom: 'Personnage', pluriel: 'Personnages', nouveau: 'Nouveau personnage', champs: [
     { cle: 'categorie', nom: 'Catégorie', choix: ['Héros principal', 'Allié', 'Antagoniste', 'Personnage secondaire', 'Créature', 'Version alternative'] },
     { cle: 'age', nom: 'Âge au début de l’histoire' }, { cle: 'role', nom: 'Rôle' }, { cle: 'signature', nom: 'Signature' },
