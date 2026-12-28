@@ -81,18 +81,31 @@ function Editeur({ f }: { f: Fiche }) {
   </form>;
 }
 
+// Informations réelles des enfants : jamais dans l'historique, ni sur l'appareil, ni transmises à une IA
+const REEL: [string, string, string][] = [['prenom_reel', 'Prénom réel', ''], ['age_reel', 'Âge réel', ''], ['personnalite_reelle', 'Personnalité réelle', 'Son caractère, ses qualités, ses défauts'], ['passions_reelles', 'Passions et centres d’intérêt', 'Ce qu’il ou elle aime, ce qui l’occupe'], ['activites_reelles', 'Activités sportives et artistiques', 'Sport, danse, dessin, musique…'], ['famille_reelle', 'Relations familiales', 'Frères, sœurs, cousins, et comment ils s’entendent']];
 function Prive({ f }: { f: Fiche }) {
   const { dire } = useStudio();
-  const [d, setD] = useState<Donnees | null>(null), [existe, setExiste] = useState(false);
-  useEffect(() => { api.prive(f.id).then((x) => { setExiste(!!x); setD(x ?? {}); }).catch((x) => dire(traduire(x).message)); }, [f.id, dire]);
+  const [d, setD] = useState<Donnees | null>(null), [lu, setLu] = useState<Donnees>({}), [autre, setAutre] = useState<Donnees>({}), [occupe, setOccupe] = useState(false);
+  useEffect(() => { api.prive(f.id).then((x) => { setLu(x ?? {}); setD(x ?? {}); }).catch((x) => dire(traduire(x).message)); }, [f.id, dire]);
   if (!d) return <p className="attente">Ouverture…</p>;
   if (f.type !== 'personnage') return <><p className="gris">Visible par les deux créateurs seulement. Jamais transmis à une IA.</p><div className="document">{d.document || 'Aucun document.'}</div></>;
-  return <form className="champs" onSubmit={async (e) => { e.preventDefault(); try { await api.enregistrerPrive(f, d, existe); setExiste(true); dire('Enregistré'); } catch (x) { dire(traduire(x).message); } }}>
+  const changes = REEL.map(([k]) => k).filter((k) => (d[k] ?? '') !== (lu[k] ?? ''));
+  // Relit avant d'écrire et n'enregistre que les champs modifiés : le travail de l'autre créateur est conservé
+  const enregistrer = async () => {
+    setOccupe(true);
+    try {
+      const recent = await api.prive(f.id), r = recent ?? {}, croises = changes.filter((k) => (r[k] ?? '') !== (lu[k] ?? '') && (r[k] ?? '') !== (d[k] ?? ''));
+      if (croises.length) { setLu(r); setD({ ...r, ...Object.fromEntries(changes.map((k) => [k, d[k] ?? ''])) }); setAutre(Object.fromEntries(croises.map((k) => [k, r[k] ?? '']))); dire('L’autre créateur a modifié le même champ. Compare, puis enregistre.'); }
+      else { const n = { ...r, ...Object.fromEntries(changes.map((k) => [k, d[k] ?? ''])) }; await api.enregistrerPrive(f, n, !!recent); setLu(n); setD(n); setAutre({}); dire('Enregistré'); }
+    } catch (x) { const e = traduire(x); dire(e.code === 'RESEAU' ? 'Pas de connexion. Reste sur cette page et réessaie.' : e.message); }
+    setOccupe(false);
+  };
+  return <form className="champs" onSubmit={(e) => { e.preventDefault(); enregistrer(); }}>
     <p className="plein gris">Visible par les deux créateurs seulement. Jamais transmis à une IA, ni ajouté à l’historique.</p>
-    <label>Prénom réel<input autoComplete="off" name="p1" value={d.prenom_reel ?? ''} onChange={(e) => setD({ ...d, prenom_reel: e.target.value })} /></label>
-    <label>Âge réel<input autoComplete="off" name="p2" value={d.age_reel ?? ''} onChange={(e) => setD({ ...d, age_reel: e.target.value })} /></label>
-    <label className="plein">Personnalité réelle<textarea autoComplete="off" rows={5} value={d.personnalite_reelle ?? ''} onChange={(e) => setD({ ...d, personnalite_reelle: e.target.value })} /></label>
-    <div className="barre plein"><button className="fort">Enregistrer</button></div></form>;
+    {REEL.map(([k, n, aide]) => { const court = !aide, maj = (t: string) => setD({ ...d, [k]: t });
+      return <label key={k} className={court ? '' : 'plein'}>{n}{court ? <input autoComplete="off" name={'reel-' + k.length} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} /> : <textarea autoComplete="off" rows={3} placeholder={aide} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} />}
+        {k in autre && <span className="alerte">Enregistré entre-temps par l’autre créateur : {autre[k] || 'vide'}</span>}</label>; })}
+    <div className="barre plein"><button className="fort" disabled={!changes.length || occupe}>Enregistrer</button><span className="gris">{changes.length ? 'Pas encore enregistré. Enregistre avant de quitter cette page.' : ''}</span></div></form>;
 }
 
 // Les chemins de fichiers ne disent rien : on montre un nombre
