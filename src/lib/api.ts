@@ -40,12 +40,11 @@ export const api = {
   modifier: (f: Fiche, champs: object, action = 'modification') => ok<Fiche>(sb.rpc('modifier_fiche', { p_id: f.id, p_version: f.version, p_champs: champs, p_action: action })),
   corbeille: (f: Fiche, jeter: boolean) => ok<Fiche>(sb.rpc('corbeille_fiche', { p_id: f.id, p_version: f.version, p_jeter: jeter })),
   revisions: (id: string) => ok<Revision[]>(sb.from('revisions').select('*').eq('entite_id', id).order('version', { ascending: false }).limit(200)),
-  activite: (p: string) => ok<Revision[]>(sb.from('revisions').select('*').eq('projet_id', p).order('cree_le', { ascending: false }).limit(8)),
+  activite: (p: string) => ok<Revision[]>(sb.from('revisions').select('*').eq('projet_id', p).order('cree_le', { ascending: false }).limit(30)),
   prive: async (id: string) => (await ok<{ donnees: Record<string, string> }[]>(sb.from('entites_privees').select('donnees').eq('entite_id', id)))[0]?.donnees ?? null,
   enregistrerPrive: async (f: Fiche, donnees: object, existe: boolean) => { const t = sb.from('entites_privees'); const r = existe ? await t.update({ donnees, maj: new Date().toISOString() }).eq('entite_id', f.id) : await t.insert({ projet_id: f.projet_id, entite_id: f.id, donnees }); if (r.error) throw traduire(r.error); },
   discussion: (p: string, entite: string | null) => ok<string>(sb.rpc('ouvrir_discussion', { p_projet: p, p_entite: entite })),
   messages: async (d: string, avant?: string) => { let q = sb.from('messages').select('*').eq('discussion_id', d); if (avant) q = q.lt('cree_le', avant); return (await ok<Message[]>(q.order('cree_le', { ascending: false }).limit(60))).reverse(); },
-  derniers: (p: string) => ok<Message[]>(sb.from('messages').select('*').eq('projet_id', p).order('cree_le', { ascending: false }).limit(3)),
   envoyer: async (p: string, d: string, auteur: string, id: string, texte: string) => { const { error } = await sb.from('messages').insert({ id, projet_id: p, discussion_id: d, auteur, texte }); if (error && (error as { code?: string }).code !== '23505') throw traduire(error); },
   // L'affiche est lue avec le compte connecté : aucun lien public n'existe
   affiche: async (chemin: string) => { const { data, error } = await sb.storage.from('medias-prives').download(chemin); if (error || !data) throw traduire(error); return data; },
