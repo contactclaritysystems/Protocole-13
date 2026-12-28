@@ -58,7 +58,7 @@ function Choix({ f }: { f: Fiche }) {
   return <div className="creer">
     {l.length > 1 && <div className="sortes">{l.map((x) => <button key={x.cle} aria-pressed={x.cle === s} onClick={() => setS(x.cle)}>{x.nom}</button>)}</div>}
     {sorte.cle === 'planche' && <p>Commence par celle-ci. Elle sert de modèle pour toutes ses autres images. Pour garder le même dessin, joins dans ChatGPT la planche d’un héros déjà réussi.</p>}
-    {sorte.joindre && f.type === 'personnage' && <p>Dans ChatGPT, joins d’abord sa planche de référence{sorte.cle === 'pouvoir' ? ', puis la planche de pouvoir d’un héros déjà réussi, pour garder la même énergie' : ''}.</p>}
+    {sorte.joindre && f.type === 'personnage' && <p>Dans ChatGPT, joins d’abord sa planche de référence{sorte.cle === 'pouvoir' ? '' : ''}.</p>}
     {la.length > 0 && <p>Dans ChatGPT, joins d’abord les planches, dans cet ordre : {la.map((p) => p.titre).join(', ')}.</p>}
     {sorte.cle === 'pouvoir' && !f.donnees.pouvoir?.trim() && <p className="alerte">Son pouvoir n’est pas encore décrit dans sa fiche : l’image sera imprécise.</p>}
     {sans.length > 0 && <p className="alerte">Look à décider : {sans.map((p) => p.titre).join(', ')}.</p>}
