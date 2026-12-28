@@ -28,3 +28,7 @@ nav{position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;background:var
 .porte input{background:#fff;color:#062338;border-color:#fff}
 .officielle{background:#04182a}.officielle img{display:block;width:100%;max-height:82dvh;object-fit:contain}.officielle .vide{display:block;aspect-ratio:12/13;max-height:82dvh;width:100%}.officielle div{padding:10px 18px 12px;background:#04182a}
 .choix-image{position:relative;justify-self:start;display:inline-grid;place-items:center;min-height:44px;padding:9px 16px;border-radius:4px;background:var(--bleu);color:#fff;font-weight:700;cursor:pointer}.choix-image input{position:absolute;inset:0;opacity:0;padding:0;cursor:pointer}.choix-image:focus-within{outline:3px solid var(--bleu-t);outline-offset:2px}
+textarea{field-sizing:content;min-height:4.5em;max-height:70vh}
+.apercu,.groupe{background:var(--carte);border-radius:5px;padding:4px 14px}.groupe{background:none;padding:0}.groupe[open]{display:grid;gap:8px}.groupe summary{font-size:18px;padding:8px 0}
+.apercu summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-weight:400;padding:8px 0}.apercu summary strong{flex:1 1 auto}.apercu summary .gris{flex-basis:100%}
+.apercu p,.document{white-space:pre-wrap;overflow-wrap:anywhere}

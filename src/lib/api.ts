@@ -54,6 +54,8 @@ export const api = {
     const { error } = await sb.storage.from('medias-prives').upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '0' }); if (error) throw traduire(error);
     return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...p.donnees, affiche: chemin } }).eq('id', p.id).select()))[0];
   },
+  // Ajoute les réglages manquants sans remplacer ceux qui existent (relus juste avant)
+  completerProjet: async (id: string, ajout: Record<string, string>) => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...ajout, ...p.donnees } }).eq('id', id).select()))[0]; },
   exporter: (p: string) => ok<Record<string, unknown>>(sb.rpc('exporter_projet', { p_projet: p })),
   restaurer: (p: string, contenu: object) => ok<{ fiches: number; versions: number; messages: number }>(sb.rpc('restaurer_projet', { p_projet: p, p: contenu })),
   noterSauvegarde: async (p: string, auteur: string, empreinte: string, nombre_fiches: number) => { const { error } = await sb.from('sauvegardes').insert({ projet_id: p, auteur, empreinte, nombre_fiches }); if (error) throw traduire(error); },

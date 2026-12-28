@@ -12,6 +12,7 @@ export function Liste({ type }: { type: string }) {
   return <section className="page"><h1>{type === 'saison' ? 'Histoire' : T.pluriel}</h1><Ajout type={type} />
     <div className="ligne"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher" /><select value={s} onChange={(e) => setS(e.target.value)} aria-label="Statut"><option value="">Tous les statuts</option>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
     {type === 'personnage' ? <div className="heros">{l.map((f) => <a key={f.id} href={'#/fiche/' + f.id}><Cadran lettre={f.titre[0]} /><strong>{f.titre}</strong><span>{[f.donnees.age && f.donnees.age + ' ans', f.donnees.signature].filter(Boolean).join(', ') || 'À définir'}</span><Statut s={f.statut} /></a>)}</div>
+      : type === 'univers' ? [...new Set(l.map((f) => f.donnees.categorie || 'Sans catégorie'))].map((c) => { const g = l.filter((f) => (f.donnees.categorie || 'Sans catégorie') === c); return <details key={c} className="groupe" open={!!q || !!s || undefined}><summary>{c} ({g.length})</summary>{g.map((f) => <LienFiche key={f.id} f={f} />)}</details>; })
       : l.map((f) => type === 'saison' ? <Branche key={f.id} f={f} /> : <LienFiche key={f.id} f={f} />)}
     {type === 'saison' && <Orphelins />}
     {!l.length && <p className="gris">{q || s ? 'Aucun résultat.' : 'Rien ici pour l’instant.'}</p>}</section>;
@@ -29,4 +30,4 @@ export function Corbeille() {
   return <section className="page"><h1>Corbeille</h1><p className="gris">Rien n’est effacé définitivement. Ouvre une fiche pour la récupérer.</p>{l.map((f) => <LienFiche key={f.id} f={f} />)}{!l.length && <p>La corbeille est vide.</p>}</section>;
 }
 export const Discussion = () => <section className="page"><h1>Discussion</h1><Fil entite={null} /></section>;
-export const Plus = () => <section className="page"><h1>Plus</h1>{[['liste/univers', 'Univers'], ['discussion', 'Discussion'], ['corbeille', 'Corbeille'], ['parametres', 'Paramètres et sauvegardes']].map(([h, n]) => <a key={h} className="lien-fiche" href={'#/' + h}><strong>{n}</strong></a>)}</section>;
+export const Plus = () => <section className="page"><h1>Plus</h1>{[['liste/univers', 'Univers'], ['discussion', 'Discussion'], ['importer', 'Importer'], ['corbeille', 'Corbeille'], ['parametres', 'Paramètres et sauvegardes']].map(([h, n]) => <a key={h} className="lien-fiche" href={'#/' + h}><strong>{n}</strong></a>)}</section>;

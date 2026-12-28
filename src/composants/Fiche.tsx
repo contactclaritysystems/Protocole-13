@@ -16,7 +16,7 @@ export function PageFiche({ id }: { id: string }) {
   const [onglet, setOnglet] = useState('fiche');
   if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
-  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
+  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
   return <section className="page">
     <a className="retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)}>{parent ? parent.titre : T.parent ? 'Histoire' : T.pluriel}</a>
     <h1>{f.titre}</h1>
@@ -82,9 +82,11 @@ function Prive({ f }: { f: Fiche }) {
   const [d, setD] = useState<Donnees | null>(null), [existe, setExiste] = useState(false);
   useEffect(() => { api.prive(f.id).then((x) => { setExiste(!!x); setD(x ?? {}); }).catch((x) => dire(traduire(x).message)); }, [f.id, dire]);
   if (!d) return <p className="attente">Ouverture…</p>;
+  if (f.type !== 'personnage') return <><p className="gris">Visible par les deux créateurs seulement. Jamais transmis à une IA.</p><div className="document">{d.document || 'Aucun document.'}</div></>;
   return <form className="champs" onSubmit={async (e) => { e.preventDefault(); try { await api.enregistrerPrive(f, d, existe); setExiste(true); dire('Enregistré'); } catch (x) { dire(traduire(x).message); } }}>
     <p className="plein gris">Visible par les deux créateurs seulement. Jamais transmis à une IA, ni ajouté à l’historique.</p>
     <label>Prénom réel<input autoComplete="off" name="p1" value={d.prenom_reel ?? ''} onChange={(e) => setD({ ...d, prenom_reel: e.target.value })} /></label>
+    <label>Âge réel<input autoComplete="off" name="p2" value={d.age_reel ?? ''} onChange={(e) => setD({ ...d, age_reel: e.target.value })} /></label>
     <label className="plein">Personnalité réelle<textarea autoComplete="off" rows={5} value={d.personnalite_reelle ?? ''} onChange={(e) => setD({ ...d, personnalite_reelle: e.target.value })} /></label>
     <div className="barre plein"><button className="fort">Enregistrer</button></div></form>;
 }
