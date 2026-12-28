@@ -1,9 +1,11 @@
 import type { Fiche } from './types';
 
 // Compose les prompts d'images à partir des fiches, sur le téléphone : aucun appel à l'IA, aucun nom de personnage ni âge dedans
-export const STYLE = `Manga d'aventure original : dessin encré net, ombres en aplats, couleurs franches.
-Bleu nuit et bleu de Marseille dominants, lumière dorée de Méditerranée, lueurs turquoise pour les phénomènes étranges.
-Ambiance mystérieuse, mais chaleureuse et drôle, pour toute la famille.
+export const STYLE = `Manga d'aventure moderne et original, en 2D et en couleurs, comme extrait d'un épisode.
+Traits noirs vifs, épais sur les contours, fins à l'intérieur. Une seule ombre par couleur, bien marquée, aux bords nets. Cheveux en grandes mèches nettes. Couleurs fortes.
+Regards vifs et expressifs, grands iris avec deux reflets, sourcils dynamiques. Les enfants gardent clairement leur âge d'enfant.
+Pas de petites hachures, pas de texture, pas de dégradé flou, pas de 3D, pas de rendu photo.
+Bleu nuit et bleu de Marseille dominants. Le turquoise lumineux est réservé aux pouvoirs et aux phénomènes étranges.
 Style propre à ce manga : ne pas imiter un auteur, une série ou un personnage existant.`;
 export interface Sorte { cle: string; nom: string; joindre?: boolean }
 const LIEUX = ['Lieu', 'Réalité'];
@@ -37,7 +39,7 @@ export function prompt(f: Fiche, sorte: string, style: string, fiches: Fiche[], 
   if (f.type === 'personnage') {
     const pouvoir = point('Pouvoir', [d.signature, d.pouvoir].filter((x) => x?.trim()).join('. ')) + point('Ce qu\'on voit quand il s\'active', d.effet);
     const P = `PERSONNAGE :\n${look(f)}`;
-    if (sorte === 'planche') t = `Crée la planche de référence d'un personnage de manga original.\n\n${S}${P}\nSUR LA PLANCHE : le même personnage en pied, trois fois à la même taille : de face, de profil, de dos. À côté, son visage en gros plan et son objet fétiche. Pose naturelle, fond uni clair. Tout doit être identique d'une vue à l'autre.\n${fin('paysage, 3:2')}`;
+    if (sorte === 'planche') t = `Si une image est jointe, c'est la planche d'un AUTRE personnage du même manga. Reprends seulement son style de dessin et sa mise en page. Ne reprends ni son visage, ni sa coiffure, ni sa tenue, ni son objet.\n\nCrée la planche de référence d'un nouveau personnage de manga original.\n\n${S}${P}\nSUR LA PLANCHE : le même personnage en pied, trois fois à la même taille : de face, de profil gauche, de dos. À droite, trois petits visages : calme, décidé, mort de rire. Son objet fétiche en dessous. Pose naturelle, lumière neutre, aucun effet de pouvoir. Fond uni clair. Tout doit être identique d'une vue à l'autre.\n${fin('paysage, 3:2')}`;
     if (sorte === 'portrait') t = `${JOINTE}Crée le portrait de ce personnage de manga.\n\n${S}${P}\nCADRAGE : visage et épaules, au centre, il regarde vers nous avec son expression habituelle. Fond simple dans sa couleur dominante, avec une touche de Marseille au loin.\n${fin('carré, 1:1')}`;
     if (sorte === 'expressions') t = `${JOINTE}Crée une planche de six expressions de ce personnage de manga.\n\n${S}${P}\nSUR LA PLANCHE : six visages de même taille, en deux rangées : joie, colère, peur, surprise, tristesse, fou rire. Expressions bien marquées, comme dans un manga. Fond uni clair.\n${fin('paysage, 3:2')}`;
     if (sorte === 'action') t = `${JOINTE}Crée une image de ce personnage de manga en pleine action, au moment où il utilise son pouvoir.\n\n${S}${P}${pouvoir}\nCADRAGE : en pied, vu légèrement d'en bas, mouvement très lisible, cheveux et vêtements emportés. Décor de Marseille en arrière-plan. On doit comprendre le pouvoir au premier regard.\n${fin('portrait, 2:3')}`;

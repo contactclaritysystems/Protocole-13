@@ -28,7 +28,7 @@ function Choix({ f }: { f: Fiche }) {
   const la = f.type === 'personnage' || f.type === 'univers' ? [] : presents(f, fiches.filter((x) => x.type === 'personnage' && !x.supprime_le), reels ?? {}), sans = la.filter((p) => !lookPret(p));
   return <div className="creer">
     {l.length > 1 && <div className="sortes">{l.map((x) => <button key={x.cle} aria-pressed={x.cle === s} onClick={() => setS(x.cle)}>{x.nom}</button>)}</div>}
-    {sorte.cle === 'planche' && <p>Commence par celle-ci. Elle sert de modèle pour toutes ses autres images.</p>}
+    {sorte.cle === 'planche' && <p>Commence par celle-ci. Elle sert de modèle pour toutes ses autres images. Pour garder le même dessin, joins dans ChatGPT la planche d’un héros déjà réussi.</p>}
     {sorte.joindre && f.type === 'personnage' && <p>Dans ChatGPT, joins d’abord sa planche de référence.</p>}
     {la.length > 0 && <p>Dans ChatGPT, joins d’abord les planches, dans cet ordre : {la.map((p) => p.titre).join(', ')}.</p>}
     {sans.length > 0 && <p className="alerte">Look à décider : {sans.map((p) => p.titre).join(', ')}.</p>}
