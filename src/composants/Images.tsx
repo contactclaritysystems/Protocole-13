@@ -44,7 +44,7 @@ export function Galerie({ f }: { f: Fiche }) {
     dire(rates ? `${ok.length} ajoutées, ${rates} en échec. Réessaie avec celles qui manquent.` : ok.length > 1 ? `${ok.length} images ajoutées` : 'Image ajoutée');
   });
   return <div className="enfants">
-    <p className="gris">Dessins et créations, visibles par les deux créateurs seulement. N’ajoute pas encore de vraies photos des enfants ici.</p>
+    <p className="gris">Dessins et créations seulement, pas de vraies photos des enfants.</p>
     <label className="choix-image"><span>{occupe || 'Ajouter des images'}</span><input type="file" multiple accept="image/*" disabled={!!occupe} onChange={(e) => { const x = [...(e.target.files ?? [])]; e.target.value = ''; if (x.length) ajouter(x); }} /></label>
     <div className="galerie">{l.map((c, i) => <figure key={c}>
       <button className="vue" aria-label={`Agrandir l’image ${i + 1}`} onClick={() => setGrande(c)}><ImagePrivee chemin={c} titre={`${f.titre}, image ${i + 1}`} /></button>

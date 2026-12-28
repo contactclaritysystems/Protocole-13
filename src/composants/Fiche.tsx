@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api, traduire } from '../lib/api';
 import { quand, useStudio } from '../lib/studio';
-import { nomChamp, STATUTS, TYPES, VISIBILITES, type Donnees, type Fiche, type Revision } from '../lib/types';
+import { nomChamp, STATUTS, TYPES, type Donnees, type Fiche, type Revision } from '../lib/types';
 import { garderBrouillon, lireBrouillon } from '../lib/appareil';
 import { AvisIA, useIA } from './Avis';
 import { Fil } from './Fil';
-import { Galerie, listeImages } from './Images';
+import { Galerie, ImagePrivee, listeImages } from './Images';
 
 interface Edition { titre: string; resume: string; statut: string; visibilite: string; parent_id: string | null; donnees: Donnees }
 const extraire = (f: Fiche): Edition => ({ titre: f.titre, resume: f.resume, statut: f.statut, visibilite: f.visibilite, parent_id: f.parent_id, donnees: f.donnees });
@@ -13,28 +13,57 @@ const plat = (e: Partial<Edition>) => ({ titre: e.titre ?? '', resume: e.resume 
 type Brouillon = { version: number; e: Edition };
 
 export function PageFiche({ id }: { id: string }) {
-  const { fiches, membres, nom } = useStudio();
+  const { fiches } = useStudio();
   const f = fiches.find((x) => x.id === id);
-  const [onglet, setOnglet] = useState('fiche'), ia = useIA();
+  const { moi } = useStudio();
+  const [onglet, setOnglet] = useState('fiche'), ia = useIA(), [edite, setEdite] = useState(() => !!lireBrouillon(moi, id));
   if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
-  const onglets = [['fiche', f.type === 'personnage' ? 'Dans le manga' : 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', f.type === 'personnage' ? 'Vraie vie' : 'Espace privé']] : []), ...(ia && !f.supprime_le && f.donnees.categorie !== 'Document source' ? [['avis', 'Avis de l’IA']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
+  const onglets = [['fiche', f.type === 'personnage' ? 'Dans le manga' : 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', f.type === 'personnage' ? 'Vraie vie' : 'Espace privé']] : []), ...(ia && !f.supprime_le && f.donnees.categorie !== 'Document source' ? [['avis', 'Avis IA']] : []), ['discussion', 'Discussion']];
   return <section className="page">
-    <a className="retour" aria-label="Retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)} onClick={(e) => { if (history.state?.n > 0) { e.preventDefault(); history.back(); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" /></svg></a>
-    <h1>{f.titre}</h1>
-    <p className="gris">{T.nom}. Version {f.version}, {membres.length > 1 ? nom(f.modifie_par) + ', ' : ''}{quand(f.maj)}</p>
+    <header className="tete"><a className="retour" aria-label="Retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)} onClick={(e) => { if (history.state?.n > 0) { e.preventDefault(); history.back(); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" /></svg></a>
+    <h1>{f.donnees.numero && f.type !== 'decision' ? f.donnees.numero + '. ' : ''}{f.titre}</h1></header>
     <div className="onglets" role="tablist">{onglets.map(([c, n]) => <button key={c} role="tab" aria-selected={onglet === c} onClick={() => setOnglet(c)}>{n}</button>)}</div>
-    {onglet === 'fiche' && <><Editeur key={f.id} f={f} />{T.enfant && <div className="enfants"><h2>{TYPES[T.enfant].pluriel}</h2><Ajout type={T.enfant} parent={f.id} />{enfants.map((x) => <LienFiche key={x.id} f={x} />)}</div>}</>}
+    {onglet === 'fiche' && <>{edite ? <Editeur key={f.id} f={f} fini={() => { setEdite(false); window.scrollTo(0, 0); }} /> : <Lecture f={f} modifier={() => { setEdite(true); window.scrollTo(0, 0); }} historique={() => { setOnglet('historique'); window.scrollTo(0, 0); }} />}{T.enfant && !edite && <div className="enfants"><h2>{TYPES[T.enfant].pluriel}</h2><Ajout type={T.enfant} parent={f.id} />{enfants.map((x) => <LienFiche key={x.id} f={x} />)}</div>}</>}
     {onglet === 'images' && <Galerie f={f} />}
     {onglet === 'prive' && <Prive f={f} />}
     {onglet === 'avis' && ia && <AvisIA f={f} />}
     {onglet === 'discussion' && <Fil entite={f.id} />}
-    {onglet === 'historique' && <Historique f={f} />}
+    {onglet === 'historique' && <><button className="lien" onClick={() => setOnglet('fiche')}>Revenir à la fiche</button><Historique f={f} /></>}
   </section>;
 }
 
-export function LienFiche({ f }: { f: Fiche }) {
-  return <a className="lien-fiche" href={'#/fiche/' + f.id}><strong>{f.donnees.numero ? f.donnees.numero + '. ' : ''}{f.titre}</strong><Statut s={f.statut} />{f.resume && <span className="gris deux">{f.resume}</span>}</a>;
+// Les textes venus de la bible utilisent « * » pour leurs listes
+export function Texte({ t }: { t: string }) {
+  const blocs: (string | string[])[] = [];
+  for (const l of t.split('\n')) { const x = l.trim(); if (!x) continue; if (/^[*•-] /.test(x)) { const d = blocs.at(-1); if (Array.isArray(d)) d.push(x.slice(2)); else blocs.push([x.slice(2)]); } else blocs.push(x); }
+  return <div className="texte">{blocs.map((b, i) => Array.isArray(b) ? <ul key={i}>{b.map((y, j) => <li key={j}>{y}</li>)}</ul> : <p key={i}>{b}</p>)}</div>;
+}
+
+const SUITE: Record<string, [string, string]> = { idee: ['a_valider', 'Prête à valider'], a_verifier: ['a_valider', 'Prête à valider'], proposition: ['a_valider', 'Prête à valider'], discussion: ['a_valider', 'Prête à valider'], a_valider: ['valide', 'Valider'] };
+function Lecture({ f, modifier, historique }: { f: Fiche; modifier: () => void; historique: () => void }) {
+  const { poser, dire } = useStudio(), T = TYPES[f.type];
+  const [sur, setSur] = useState(''), [occupe, setOccupe] = useState(false);
+  const faire = async (g: () => Promise<Fiche>, mot: string) => { setOccupe(true); try { poser(await g()); dire(mot); } catch (x) { const e = traduire(x); if (e.code === 'CONFLIT') { try { poser(await api.fiche(f.id)); } catch { /* le message suffit */ } } dire(e.message); } setOccupe(false); setSur(''); };
+  const suite = SUITE[f.statut], plein = T.champs.filter((c) => f.donnees[c.cle]?.trim() && c.cle !== 'numero'), courts = plein.filter((c) => !c.long), longs = plein.filter((c) => c.long && c.cle !== 'notes'), vides = T.champs.filter((c) => !f.donnees[c.cle]?.trim() && c.cle !== 'numero' && c.cle !== 'notes');
+  return <article className="lecture">
+    {f.donnees.portrait && <div className="grand-portrait"><ImagePrivee chemin={f.donnees.portrait} titre={f.titre} /></div>}
+    <Statut s={f.statut} />
+    {f.resume && !/\(propositions\)\. État :/.test(f.resume) && <p className="chapeau">{f.resume}</p>}
+    {courts.length > 0 && <dl className="reperes">{courts.map((c) => <div key={c.cle}><dt>{c.nom}</dt><dd>{f.donnees[c.cle]}</dd></div>)}</dl>}
+    {longs.map((c) => <section key={c.cle}><h2>{c.nom}</h2><Texte t={f.donnees[c.cle]} /></section>)}
+    {vides.length > 0 && <p className="gris">À remplir : {vides.map((c) => c.nom.toLowerCase()).join(', ')}.</p>}
+    {f.donnees.notes?.trim() && <details className="notes-fiche"><summary>Notes</summary><Texte t={f.donnees.notes} /></details>}
+    {!f.supprime_le && <div className="barre"><button className="fort" onClick={modifier}>Modifier</button>
+      {suite && <button disabled={occupe} onClick={() => { if (suite[0] === 'valide' && sur !== 'v') { setSur('v'); return; } faire(() => api.modifier(f, { statut: suite[0] }), suite[0] === 'valide' ? 'Fiche validée' : 'Ajoutée à la liste « À valider »'); }}>{sur === 'v' ? 'Oui, on est d’accord tous les deux' : suite[1]}</button>}</div>}
+    <div className="discret">{!f.supprime_le && <button className="lien" onClick={historique}>Historique</button>}
+      {f.supprime_le ? <button className="fort" disabled={occupe} onClick={() => faire(() => api.corbeille(f, false), 'Fiche récupérée')}>Sortir de la corbeille</button>
+        : <button className="lien" disabled={occupe} onClick={() => { if (sur !== 'c') { setSur('c'); return; } faire(() => api.corbeille(f, true), 'Mise à la corbeille'); }}>{sur === 'c' ? 'Confirmer la mise à la corbeille' : 'Mettre à la corbeille'}</button>}</div>
+  </article>;
+}
+
+export function LienFiche({ f, statut = true }: { f: Fiche; statut?: boolean }) {
+  return <a className="lien-fiche" href={'#/fiche/' + f.id}><strong>{f.donnees.numero ? f.donnees.numero + '. ' : ''}{f.titre}</strong>{statut && <Statut s={f.statut} />}{f.resume && <span className="gris deux">{f.resume}</span>}</a>;
 }
 export const Statut = ({ s }: { s: string }) => <span className={'statut ' + s}>{STATUTS[s]}</span>;
 
@@ -45,17 +74,17 @@ export function Ajout({ type, parent = null }: { type: string; parent?: string |
     <input value={t} onChange={(e) => setT(e.target.value)} placeholder={TYPES[type].nouveau} aria-label={TYPES[type].nouveau} maxLength={300} /><button className="fort" disabled={occupe || !t.trim()}>Ajouter</button></form>;
 }
 
-function Editeur({ f }: { f: Fiche }) {
+function Editeur({ f, fini }: { f: Fiche; fini: () => void }) {
   const { fiches, poser, dire, nom, moi, projet } = useStudio();
   const T = TYPES[f.type];
   const [b, setB] = useState<Brouillon | null>(() => lireBrouillon<Brouillon>(moi, f.id));
-  const [occupe, setOccupe] = useState(false), [sur, setSur] = useState(false);
+  const [occupe, setOccupe] = useState(false);
   const base = extraire(f), e = b?.e ?? base, conflit = !!b && b.version !== f.version;
   const poserB = (n: Brouillon | null) => { setB(n); garderBrouillon(moi, f.id, n); };
   const change = (x: Partial<Edition>) => poserB({ version: b?.version ?? f.version, e: { ...e, ...x } });
   const enregistrer = async () => {
     setOccupe(true);
-    try { poser(await api.modifier(f, { ...e, donnees: { ...f.donnees, ...e.donnees, images: f.donnees.images ?? '', portrait: f.donnees.portrait ?? '' } })); poserB(null); dire('Enregistré'); }
+    try { poser(await api.modifier(f, { ...e, donnees: { ...f.donnees, ...e.donnees, images: f.donnees.images ?? '', portrait: f.donnees.portrait ?? '' } })); poserB(null); dire('Enregistré'); fini(); return; }
     catch (x) { const r = traduire(x); if (r.code === 'CONFLIT') { try { poser(await api.fiche(f.id)); } catch { /* le message suffit */ } } dire(r.message); }
     setOccupe(false);
   };
@@ -64,21 +93,18 @@ function Editeur({ f }: { f: Fiche }) {
     const prendre = (k: string) => { const n: Edition = { ...e, donnees: { ...e.donnees } }; if (k in base) (n as unknown as Record<string, unknown>)[k] = (base as unknown as Record<string, unknown>)[k]; else n.donnees[k] = base.donnees[k] ?? ''; poserB({ ...b!, e: n }); };
     return <div className="conflit"><h2>Deux versions à départager</h2><p>{nom(f.modifie_par)} a enregistré cette fiche pendant que tu écrivais. Rien n’est perdu.</p>
       {diff.map((k) => <div key={k} className="compare"><h3>{nomChamp(f.type, k)}</h3><div><b>Version enregistrée</b><p>{a[k] || 'Vide'}</p></div><div className="moi"><b>Ton texte</b><p>{m[k] || 'Vide'}</p></div><button onClick={() => prendre(k)}>Prendre la version enregistrée</button></div>)}
-      <div className="ligne"><button className="fort" onClick={() => poserB(diff.length ? { version: f.version, e } : null)}>{diff.length ? 'Garder mes textes restants' : 'Terminer'}</button><button onClick={() => poserB(null)}>Abandonner mon brouillon</button></div></div>;
+      <div className="ligne"><button className="fort" onClick={() => poserB(diff.length ? { version: f.version, e } : null)}>{diff.length ? 'Garder mes textes restants' : 'Terminer'}</button><button onClick={() => { poserB(null); fini(); }}>Abandonner mon brouillon</button></div></div>;
   }
   const parents = T.parent ? fiches.filter((x) => x.type === T.parent && !x.supprime_le) : [];
   return <form className="champs" onSubmit={(x) => { x.preventDefault(); enregistrer(); }}>
-    {f.type === 'personnage' && <p className="plein gris">Le personnage de l’histoire. L’IA peut lire cette page : garde les vraies informations dans « Vraie vie ».</p>}
+    {f.type === 'personnage' && <p className="plein gris">Pas de vraies informations ici : l’IA lit cette page.</p>}
     <label className="plein">{f.type === 'personnage' ? 'Nom dans le manga' : 'Titre'}<input required maxLength={300} value={e.titre} onChange={(x) => change({ titre: x.target.value })} /></label>
     <label>Statut<select value={e.statut} onChange={(x) => change({ statut: x.target.value })}>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-    <label>Visibilité<select value={e.visibilite} onChange={(x) => change({ visibilite: x.target.value })}>{Object.entries(VISIBILITES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
     {T.parent && <label>{TYPES[T.parent].nom}<select value={e.parent_id ?? ''} onChange={(x) => change({ parent_id: x.target.value || null })}><option value="">Aucun rattachement</option>{parents.map((x) => <option key={x.id} value={x.id}>{x.titre}</option>)}</select></label>}
-    <label className="plein">Résumé<textarea rows={3} value={e.resume} onChange={(x) => change({ resume: x.target.value })} /></label>
-    {T.champs.map((c) => { const v = e.donnees[c.cle] ?? '', maj = (t: string) => change({ donnees: { ...e.donnees, [c.cle]: t } });
+    {f.type !== 'decision' && <label className="plein">Résumé<textarea rows={3} value={e.resume} onChange={(x) => change({ resume: x.target.value })} /></label>}
+    {(f.type === 'decision' ? [...T.champs].sort((x, y) => +(y.cle === 'reponse') - +(x.cle === 'reponse')).filter((c) => c.cle !== 'numero') : T.champs).map((c) => { const v = e.donnees[c.cle] ?? '', maj = (t: string) => change({ donnees: { ...e.donnees, [c.cle]: t } });
       return <label key={c.cle} className={c.long ? 'plein' : ''}>{c.nom}{c.long ? <textarea rows={5} value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} /> : c.choix ? <select value={v} onChange={(x) => maj(x.target.value)}><option value="">À définir</option>{[...new Set([...c.choix, ...(projet.donnees[`choix_${f.type}_${c.cle}`]?.split('|') ?? []), ...(v ? [v] : [])])].map((o) => <option key={o}>{o}</option>)}</select> : <input value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} />}</label>; })}
-    <div className="barre plein"><button className="fort" disabled={!b || occupe}>Enregistrer</button>{b && <button type="button" onClick={() => poserB(null)}>Annuler</button>}<span className="gris">{b ? 'Brouillon gardé sur cet appareil' : ''}</span>
-      {!b && (f.supprime_le ? <button type="button" onClick={async () => { try { poser(await api.corbeille(f, false)); dire('Fiche récupérée'); } catch (x) { dire(traduire(x).message); } }}>Sortir de la corbeille</button> :
-        <button type="button" className="fin" onClick={async () => { if (!sur) { setSur(true); return; } setSur(false); try { poser(await api.corbeille(f, true)); dire('Mise à la corbeille'); } catch (x) { dire(traduire(x).message); } }}>{sur ? 'Confirmer la mise à la corbeille' : 'Mettre à la corbeille'}</button>)}</div>
+    <div className="barre plein coller"><button className="fort" disabled={!b || occupe}>Enregistrer</button><button type="button" onClick={() => { poserB(null); fini(); }}>{b ? 'Annuler mes changements' : 'Fermer'}</button></div>
   </form>;
 }
 
@@ -102,7 +128,7 @@ function Prive({ f }: { f: Fiche }) {
     setOccupe(false);
   };
   return <form className="champs" onSubmit={(e) => { e.preventDefault(); enregistrer(); }}>
-    <p className="plein gris">Le véritable enfant, pas le personnage. Visible par les deux créateurs seulement. Jamais transmis à une IA, ni ajouté à l’historique.</p>
+    <p className="plein gris">Le véritable enfant. Visible par vous deux seulement, jamais transmis à l’IA.</p>
     {REEL.map(([k, n, aide]) => { const court = !aide, maj = (t: string) => setD({ ...d, [k]: t });
       return <label key={k} className={court ? '' : 'plein'}>{n}{court ? <input autoComplete="off" name={'reel-' + k.length} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} /> : <textarea autoComplete="off" rows={3} placeholder={aide} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} />}
         {k in autre && <span className="alerte">Enregistré entre-temps par l’autre créateur : {autre[k] || 'vide'}</span>}</label>; })}

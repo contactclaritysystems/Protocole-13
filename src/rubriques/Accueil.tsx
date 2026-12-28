@@ -14,14 +14,15 @@ export function Accueil() {
   useEffect(() => { api.derniereSauvegarde(projet.id).then(setSauv).catch(() => {}); }, [projet.id]);
   const suivies = fiches.filter((f) => !f.supprime_le && f.statut !== 'archive' && f.statut !== 'refuse');
   const avec = (s: string) => suivies.filter((f) => f.statut === s), attente = avec('a_valider'), valides = avec('valide').length, reste = suivies.length - valides;
-  const etat = !suivies.length ? 'Le studio est prêt, aucune fiche pour l’instant' : reste ? `${valides} fiches validées, ${reste} à finir` : 'Tout est validé';
+  const premier = Object.keys(TYPES).find((t) => attente.some((f) => f.type === t));
+  const etat = !suivies.length ? 'Le studio est prêt, aucune fiche pour l’instant' : reste ? `${valides} validée${valides > 1 ? 's' : ''}, ${reste} à finir` : 'Tout est validé';
   return <section className="page">{projet.donnees.affiche ? <AffichePrivee chemin={projet.donnees.affiche} titre={projet.titre} sousTitre={etat} /> : <Affiche titre={projet.titre} sousTitre={etat} />}
     {sauv !== undefined && fiches.length > 0 && (!sauv || Date.now() - +new Date(sauv) > 7 * JOUR) && <a className="alerte" href="#/parametres">{sauv ? 'Dernière sauvegarde il y a plus de 7 jours.' : 'Aucune sauvegarde n’a encore été faite.'} Sauvegarder maintenant</a>}
     <h2>À valider ({attente.length})</h2>
-    {attente.length ? <p className="gris">Ouvre une fiche, vérifiez-la à deux, puis passe son statut à « Validé ». Elle quitte alors cette liste.</p> : <p className="gris">Rien à valider pour l’instant.</p>}
-    {Object.keys(TYPES).map((t) => { const l = attente.filter((f) => f.type === t); return l.length ? <div key={t} className="enfants"><h3>{TYPES[t].pluriel}</h3>{l.map((f) => <LienFiche key={f.id} f={f} />)}</div> : null; })}
-    {reste > attente.length && <><h2>À travailler ensuite ({reste - attente.length})</h2><p className="gris">Pas encore prêtes à être validées. Quand une fiche est complète, passe-la à « À valider ».</p>
-      {ENSUITE.map((s) => { const l = avec(s); return l.length ? <details key={s} className="groupe"><summary>{STATUTS[s]} ({l.length})</summary>{l.map((f) => <LienFiche key={f.id} f={f} />)}</details> : null; })}</>}
+    {!attente.length && <p className="gris">Rien à valider pour l’instant.</p>}
+    {Object.keys(TYPES).map((t) => { const l = attente.filter((f) => f.type === t); return l.length ? <details key={t} className="rayon" open={t === premier}><summary><strong>{TYPES[t].pluriel}</strong><span className="gris">{l.length}</span></summary>{l.map((f) => <LienFiche key={f.id} f={f} statut={false} />)}</details> : null; })}
+    {reste > attente.length && <><h2>À compléter ({reste - attente.length})</h2>
+      {ENSUITE.map((s) => { const l = avec(s); return l.length ? <details key={s} className="rayon"><summary><strong>{STATUTS[s]}</strong><span className="gris">{l.length}</span></summary>{l.map((f) => <LienFiche key={f.id} f={f} statut={false} />)}</details> : null; })}</>}
   </section>;
 }
 

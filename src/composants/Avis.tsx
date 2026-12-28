@@ -23,10 +23,9 @@ export function AvisIA({ f = null }: { f?: Fiche | null }) {
   useEffect(() => { if (!attente) return; const t = setInterval(lire, 3000); return () => clearInterval(t); }, [attente, lire]);
   const demander = async () => { setEnvoi(true); try { await api.demanderAvis(projet.id, f?.id ?? null, q.trim()); setQ(''); await lire(); } catch (e) { dire((e as Error).message); } setEnvoi(false); };
   return <div className="enfants">
-    <p className="gris">L’IA dit ce qui est bien, ce qui ne l’est pas et ce qui manque, avec des idées pour y remédier. Elle ne modifie jamais une fiche.</p>
-    <label>Une question précise ? (facultatif)<textarea rows={2} maxLength={1000} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Exemple : est-ce que ça donne envie de voir la suite ?" /></label>
-    <button className="fort" disabled={envoi || attente || !l} onClick={demander}>{attente || envoi ? 'Analyse en cours, un instant…' : f ? 'Demander un avis sur cette fiche' : 'Demander un avis sur tout le projet'}</button>
-    <p className="gris">{f ? 'Envoyé : la version enregistrée de cette fiche et un extrait des autres.' : 'Envoyé : un extrait de toutes les fiches.'} Jamais envoyé : les vraies informations des enfants, les images et la discussion. Les prénoms réels enregistrés sont remplacés.{depense !== null && ` Dépensé ce mois-ci : ${dollars(depense)} sur ${dollars(Number(projet.plafond_ia_mensuel))}.`}</p>
+    <label><textarea aria-label="Question facultative" rows={2} maxLength={1000} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Une question précise ? (facultatif)" /></label>
+    <button className="fort" disabled={envoi || attente || !l} onClick={demander}>{attente || envoi ? 'Analyse en cours, un instant…' : f ? 'Demander un avis' : 'Demander un avis sur tout le projet'}</button>
+    <details className="gris"><summary>{depense === null ? 'Ce que l’IA reçoit' : `${dollars(depense)} sur ${dollars(Number(projet.plafond_ia_mensuel))} ce mois-ci. Ce que l’IA reçoit`}</summary><p>{f ? 'La version enregistrée de cette fiche et un extrait des autres.' : 'Un extrait de toutes les fiches.'} Jamais les vraies informations des enfants, les images ni la discussion. Les prénoms réels enregistrés sont remplacés. L’IA ne modifie jamais une fiche.</p></details>
     {l?.map((a, i) => <details key={a.id} className="avis" open={i === 0}><summary>{quand(a.cree_le)}, demandé par {nom(a.auteur)}{a.etat === 'pret' ? `, ${dollars(Number(a.cout))}` : ''}</summary><Contenu a={a} f={f} /></details>)}
     {l && !l.length && <p>Aucun avis pour l’instant.</p>}
   </div>;

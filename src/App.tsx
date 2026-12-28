@@ -13,9 +13,9 @@ import { Parametres } from './rubriques/Parametres';
 
 const MENU: [string, string, string, boolean][] = [
   ['accueil', 'Accueil', 'M4 11l8-7 8 7v9H4z', true], ['liste/personnage', 'Personnages', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-6 15-6 16 0', true],
-  ['liste/saison', 'Histoire', 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', true], ['liste/video', 'Studio', 'M4 5h16v14H4zM10 9l5 3-5 3z', true],
+  ['liste/saison', 'Histoire', 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', true], ['liste/video', 'Vidéos', 'M4 5h16v14H4zM10 9l5 3-5 3z', true],
   ['liste/decision', 'Décisions', 'M5 12l4 4L19 6', false], ['liste/univers', 'Univers', 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c-5 6-5 12 0 18M12 3c5 6 5 12 0 18', false], ['discussion', 'Discussion', 'M4 5h16v11h-9l-5 4v-4H4z', false],
-  ['avis', 'Avis de l’IA', 'M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', false], ['activite', 'Modifications', 'M12 7v5l4 2M21 12a9 9 0 11-3-6.7M21 3v5h-5', false], ['importer', 'Importer', 'M12 4v11M7 10l5 5 5-5M5 20h14', false], ['corbeille', 'Corbeille', 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', false], ['parametres', 'Paramètres', 'M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4', false],
+  ['avis', 'Avis IA', 'M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', false], ['activite', 'Modifications', 'M12 7v5l4 2M21 12a9 9 0 11-3-6.7M21 3v5h-5', false], ['importer', 'Importer', 'M12 4v11M7 10l5 5 5-5M5 20h14', false], ['corbeille', 'Corbeille', 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', false], ['parametres', 'Paramètres', 'M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4', false],
 ];
 const route = () => decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'accueil';
 

@@ -46,7 +46,7 @@ export function Importer() {
     setFait(null);
   };
   return <section className="page"><h1>Importer</h1>
-    <p>Choisis un fichier d’import. Rien n’est enregistré avant ton accord, et une fiche qui existe déjà n’est jamais modifiée.</p>
+    <p>Tu verras un aperçu avant d’enregistrer. Une fiche existante n’est jamais modifiée.</p>
     <label className="choix-image"><span>{c ? 'Choisir un autre fichier' : 'Choisir le fichier'}</span><input type="file" accept=".json,application/json" disabled={fait !== null} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setErreur(''); setBilan(''); setC(null); try { setC(lire(await f.text())); } catch (x) { setErreur((x as Error).message); } }} /></label>
     {erreur && <p role="alert" className="alerte">{erreur}</p>}
     {bilan && <p role="status"><strong>{bilan}</strong></p>}
