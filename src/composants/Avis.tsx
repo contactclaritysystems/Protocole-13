@@ -41,5 +41,6 @@ function Contenu({ a, f }: { a: Avis; f: Fiche | null }) {
     {f && a.version !== f.version && <p className="alerte">Cet avis porte sur la version {a.version}. La fiche en est à la version {f.version}.</p>}
     <p><strong>{c.verdict}</strong></p><p>Envie de regarder : <b>{c.note} sur 5</b></p>
     {LISTES.map(([k, n]) => c[k]?.length ? <div key={k}><h3>{n}</h3><ul>{c[k].map((x, i) => <li key={i}>{x}</li>)}</ul></div> : null)}
+    {c.a_faire && <><h3>À faire maintenant</h3><p>{c.a_faire}</p></>}
     {c.idee && <><h3>Son idée, à vous de décider</h3><p>{c.idee}</p><button onClick={() => copier(c.idee)}>Copier</button></>}</>;
 }
