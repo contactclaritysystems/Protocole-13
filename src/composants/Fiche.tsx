@@ -18,7 +18,7 @@ export function PageFiche({ id }: { id: string }) {
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
   const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
   return <section className="page">
-    <a className="retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)}>{parent ? parent.titre : T.parent ? 'Histoire' : T.pluriel}</a>
+    <a className="retour" aria-label="Retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)} onClick={(e) => { if (history.state?.n > 0) { e.preventDefault(); history.back(); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" /></svg></a>
     <h1>{f.titre}</h1>
     <p className="gris">{T.nom}. Version {f.version}, {membres.length > 1 ? nom(f.modifie_par) + ', ' : ''}{quand(f.maj)}</p>
     <div className="onglets" role="tablist">{onglets.map(([c, n]) => <button key={c} role="tab" aria-selected={onglet === c} onClick={() => setOnglet(c)}>{n}</button>)}</div>

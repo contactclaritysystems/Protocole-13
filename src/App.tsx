@@ -33,7 +33,8 @@ export function App() {
 }
 function Cadre() {
   const [r, setR] = useState(route);
-  useEffect(() => { const f = () => { setR(route()); window.scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  // Numérote les pages visitées, pour que la flèche de retour ne fasse jamais sortir du studio
+  useEffect(() => { let n: number = history.state?.n ?? 0; history.replaceState({ n }, ''); const f = () => { if (typeof history.state?.n === 'number') n = history.state.n; else history.replaceState({ n: ++n }, ''); setR(route()); window.scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const [a, b] = r.split('/');
   const page = a === 'fiche' && b ? <PageFiche key={b} id={b} /> : a === 'liste' && TYPES[b] ? <Liste key={b} type={b} /> : a === 'discussion' ? <Discussion /> : a === 'importer' ? <Importer /> : a === 'corbeille' ? <Corbeille /> : a === 'parametres' ? <Parametres /> : a === 'plus' ? <Plus /> : <Accueil />;
   return <div className="cadre"><nav aria-label="Rubriques">{MENU.map(([h, n, d, mobile]) => <a key={h} href={'#/' + h} className={mobile ? '' : 'large'} aria-current={r === h ? 'page' : undefined}><Icone d={d} />{n}</a>)}<a href="#/plus" className="petit" aria-current={['plus', 'discussion', 'importer', 'corbeille', 'parametres', 'liste/univers'].includes(r) ? 'page' : undefined}><Icone d="M5 12h.01M12 12h.01M19 12h.01" />Plus</a></nav><main>{page}</main></div>;

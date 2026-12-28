@@ -32,3 +32,4 @@ textarea{field-sizing:content;min-height:4.5em;max-height:70vh}
 .apercu,.groupe{background:var(--carte);border-radius:5px;padding:4px 14px}.groupe{background:none;padding:0}.groupe[open]{display:grid;gap:8px}.groupe summary{font-size:18px;padding:8px 0}
 .apercu summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-weight:400;padding:8px 0}.apercu summary strong{flex:1 1 auto}.apercu summary .gris{flex-basis:100%}
 .apercu p,.document{white-space:pre-wrap;overflow-wrap:anywhere}
+.retour{display:inline-grid;place-items:center;width:44px;height:44px;margin-left:-10px;color:inherit;justify-self:start}.retour svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
