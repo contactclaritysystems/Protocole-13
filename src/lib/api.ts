@@ -45,6 +45,10 @@ export const api = {
   enregistrerPrive: async (f: Fiche, donnees: object, existe: boolean) => { const t = sb.from('entites_privees'); const r = existe ? await t.update({ donnees, maj: new Date().toISOString() }).eq('entite_id', f.id) : await t.insert({ projet_id: f.projet_id, entite_id: f.id, donnees }); if (r.error) throw traduire(r.error); },
   discussion: (p: string, entite: string | null) => ok<string>(sb.rpc('ouvrir_discussion', { p_projet: p, p_entite: entite })),
   messages: async (d: string, avant?: string) => { let q = sb.from('messages').select('*').eq('discussion_id', d); if (avant) q = q.lt('cree_le', avant); return (await ok<Message[]>(q.order('cree_le', { ascending: false }).limit(60))).reverse(); },
+  // Seulement les dates : le texte n'est pas relu pour compter
+  messagesDesAutres: (p: string, moi: string, depuis: string) => ok<Omit<Message, 'texte'>[]>(sb.from('messages').select('id,discussion_id,auteur,cree_le').eq('projet_id', p).or(`auteur.is.null,auteur.neq.${moi}`).gt('cree_le', depuis).order('cree_le', { ascending: false }).limit(300)),
+  dernierMessage: async (p: string) => (await ok<{ cree_le: string }[]>(sb.from('messages').select('cree_le').eq('projet_id', p).order('cree_le', { ascending: false }).limit(1)))[0]?.cree_le ?? '2000-01-01T00:00:00Z',
+  fils: (p: string) => ok<{ id: string; entite_id: string | null }[]>(sb.from('discussions').select('id,entite_id').eq('projet_id', p)),
   envoyer: async (p: string, d: string, auteur: string, id: string, texte: string) => { const { error } = await sb.from('messages').insert({ id, projet_id: p, discussion_id: d, auteur, texte }); if (error && (error as { code?: string }).code !== '23505') throw traduire(error); },
   // L'affiche est lue avec le compte connecté : aucun lien public n'existe
   affiche: async (chemin: string) => { const { data, error } = await sb.storage.from('medias-prives').download(chemin); if (error || !data) throw traduire(error); return data; },

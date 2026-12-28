@@ -7,3 +7,7 @@ export function garderBrouillon(compte: string, fiche: string, b: unknown) { try
 const clesBrouillons = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith(DEBUT)); } catch { return []; } };
 export const nombreBrouillons = () => clesBrouillons().length;
 export const effacerBrouillons = () => clesBrouillons().forEach((k) => localStorage.removeItem(k));
+// Jusqu'où chaque discussion a été lue sur cet appareil : des dates, aucun texte
+export type Lus = Record<string, string>;
+export const lireLus = (compte: string): Lus | null => { try { return JSON.parse(localStorage.getItem('p13-lu-' + compte) ?? 'null'); } catch { return null; } };
+export const garderLus = (compte: string, l: Lus) => { try { localStorage.setItem('p13-lu-' + compte, JSON.stringify(l)); } catch { /* stockage indisponible */ } };

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { PageFiche } from './composants/Fiche';
 import { oublierImages } from './composants/Images';
 import { api, configure, sb, traduire } from './lib/api';
-import { FournisseurStudio, Ouverture } from './lib/studio';
+import { FournisseurStudio, Ouverture, Pastille, useNonLus } from './lib/studio';
 import { TYPES, type Membre, type Projet } from './lib/types';
 import { Accueil, Activite } from './rubriques/Accueil';
 import { useIA } from './composants/Avis';
@@ -37,12 +37,12 @@ export function App() {
   return <FournisseurStudio key={moi} moi={moi} projet={p.projet} membres={p.membres}><Cadre /></FournisseurStudio>;
 }
 function Cadre() {
-  const [r, setR] = useState(route), ia = useIA();
+  const [r, setR] = useState(route), ia = useIA(), n = useNonLus();
   // Numérote les pages visitées, pour que la flèche de retour ne fasse jamais sortir du studio
   useEffect(() => { let n: number = history.state?.n ?? 0; history.replaceState({ n }, ''); const f = () => { if (typeof history.state?.n === 'number') n = history.state.n; else history.replaceState({ n: ++n }, ''); setR(route()); window.scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  const [a, b] = r.split('/');
-  const page = a === 'fiche' && b ? <PageFiche key={b} id={b} /> : a === 'liste' && TYPES[b] ? <Liste key={b} type={b} /> : a === 'discussion' ? <Discussion /> : a === 'imaginer' ? <Imaginer key="heros" mode="heros" /> : a === 'looks' ? <Imaginer key="looks" mode="looks" /> : a === 'images' ? <CreerImages /> : a === 'avis' ? <AvisProjet /> : a === 'activite' ? <Activite /> : a === 'importer' ? <Importer /> : a === 'corbeille' ? <Corbeille /> : a === 'parametres' ? <Parametres /> : a === 'plus' ? <Plus /> : <Accueil />;
-  return <div className="cadre"><nav aria-label="Rubriques">{MENU.filter(([h]) => h !== 'avis' || ia).map(([h, n, d, mobile]) => <a key={h} href={'#/' + h} className={mobile ? '' : 'large'} aria-current={r === h ? 'page' : undefined}><Icone d={d} />{n}</a>)}<a href="#/plus" className="petit" aria-current={['plus', 'discussion', 'avis', 'activite', 'importer', 'corbeille', 'parametres', 'liste/univers', 'liste/decision'].includes(r) ? 'page' : undefined}><Icone d="M5 12h.01M12 12h.01M19 12h.01" />Plus</a></nav><main>{page}</main></div>;
+  const [a, b, c] = r.split('/');
+  const page = a === 'fiche' && b ? <PageFiche key={b + (c ?? '')} id={b} depart={c} /> : a === 'liste' && TYPES[b] ? <Liste key={b} type={b} /> : a === 'discussion' ? <Discussion /> : a === 'imaginer' ? <Imaginer key="heros" mode="heros" /> : a === 'looks' ? <Imaginer key="looks" mode="looks" /> : a === 'images' ? <CreerImages /> : a === 'avis' ? <AvisProjet /> : a === 'activite' ? <Activite /> : a === 'importer' ? <Importer /> : a === 'corbeille' ? <Corbeille /> : a === 'parametres' ? <Parametres /> : a === 'plus' ? <Plus /> : <Accueil />;
+  return <div className="cadre"><nav aria-label="Rubriques">{MENU.filter(([h]) => h !== 'avis' || ia).map(([h, titre, d, mobile]) => <a key={h} href={'#/' + h} className={mobile ? '' : 'large'} aria-current={r === h ? 'page' : undefined}><Icone d={d} />{titre}{h === 'discussion' && <Pastille n={n} />}</a>)}<a href="#/plus" className="petit" aria-current={['plus', 'discussion', 'avis', 'activite', 'importer', 'corbeille', 'parametres', 'liste/univers', 'liste/decision'].includes(r) ? 'page' : undefined}><Icone d="M5 12h.01M12 12h.01M19 12h.01" />Plus<Pastille n={n} /></a></nav><main>{page}</main></div>;
 }
 const Icone = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const Porte = ({ children }: { children: React.ReactNode }) => <div className="porte"><div><h1>Le Protocole 13</h1>{children}</div></div>;

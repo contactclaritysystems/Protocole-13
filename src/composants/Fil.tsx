@@ -4,7 +4,7 @@ import { quand, useStudio } from '../lib/studio';
 import type { Message } from '../lib/types';
 
 export function Fil({ entite }: { entite: string | null }) {
-  const { projet, moi, nom, surMessage, dire } = useStudio();
+  const { projet, moi, nom, surMessage, dire, aLu } = useStudio();
   const [d, setD] = useState<string | null>(null), [l, setL] = useState<Message[]>([]), [t, setT] = useState(''), [occupe, setOccupe] = useState(false), [fini, setFini] = useState(false);
   const bas = useRef<HTMLDivElement>(null), envoi = useRef('');
   const fusion = useCallback((x: Message[]) => setL((p) => { const m = new Map(p.map((y) => [y.id, y])); x.forEach((y) => m.set(y.id, y)); return [...m.values()].sort((a, b) => a.cree_le.localeCompare(b.cree_le)); }), []);
@@ -17,6 +17,9 @@ export function Fil({ entite }: { entite: string | null }) {
   }, [projet.id, entite, surMessage, fusion, dire]);
   const dernier = l.at(-1)?.id;
   useEffect(() => { bas.current?.scrollIntoView({ block: 'end' }); }, [dernier]);
+  // Lu seulement si l'écran est vraiment affiché
+  const recu = l.filter((m) => m.auteur !== moi).at(-1)?.cree_le;
+  useEffect(() => { if (!d || !recu) return; const f = () => { if (!document.hidden) aLu(d, recu); }; f(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [d, recu, aLu]);
   const envoyer = async () => {
     if (!d || !t.trim() || occupe) return; setOccupe(true);
     envoi.current ||= crypto.randomUUID(); // même identifiant si on réessaie : pas de doublon

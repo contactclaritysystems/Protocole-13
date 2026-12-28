@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
 import { AvisIA, useIA } from '../composants/Avis';
 import { Portrait } from '../composants/Images';
 import { Ajout, LienFiche, Statut } from '../composants/Fiche';
 import { Fil } from '../composants/Fil';
-import { useStudio } from '../lib/studio';
+import { Pastille, useNonLus, useStudio } from '../lib/studio';
 import { TYPES, type Fiche } from '../lib/types';
 
 export function Liste({ type }: { type: string }) {
@@ -42,10 +43,15 @@ export function Corbeille() {
   const { fiches } = useStudio(), l = fiches.filter((f) => f.supprime_le);
   return <section className="page"><h1>Corbeille</h1><p className="gris">Rien n’est effacé définitivement. Ouvre une fiche pour la récupérer.</p>{l.map((f) => <LienFiche key={f.id} f={f} />)}{!l.length && <p>La corbeille est vide.</p>}</section>;
 }
-export const Discussion = () => <section className="page"><h1>Discussion</h1><Fil entite={null} /></section>;
+export function Discussion() {
+  const { projet, fiches, nonLus } = useStudio(), [fils, setFils] = useState<{ id: string; entite_id: string | null }[]>([]), cles = Object.keys(nonLus).sort().join();
+  useEffect(() => { if (cles) api.fils(projet.id).then(setFils).catch(() => {}); }, [projet.id, cles]);
+  const autres = fils.flatMap((x) => { const f = nonLus[x.id] ? fiches.find((y) => y.id === x.entite_id) : null; return f ? [{ f, n: nonLus[x.id] }] : []; });
+  return <section className="page"><h1>Discussion</h1>{autres.map(({ f, n }) => <a key={f.id} className="lien-fiche ligne-image" href={`#/fiche/${f.id}/discussion`}><strong>Message sur {f.titre}</strong><Pastille n={n} /></a>)}<Fil entite={null} /></section>;
+}
 export function AvisProjet() { const ia = useIA(); return <section className="page"><h1>Avis de l’IA</h1>{ia ? <AvisIA /> : <p>L’IA n’est pas encore installée.</p>}</section>; }
 export function Plus() {
-  const ia = useIA(), bloc = (n: string, l: string[][]) => <><h2>{n}</h2><div className="menu">{l.map(([h, t, d]) => <a key={h} href={'#/' + h}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg><strong>{t}</strong></a>)}</div></>;
+  const ia = useIA(), n = useNonLus(), bloc = (titre: string, l: string[][]) => <><h2>{titre}</h2><div className="menu">{l.map(([h, t, d]) => <a key={h} href={'#/' + h}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg><strong>{t}</strong>{h === 'discussion' && <Pastille n={n} />}</a>)}</div></>;
   return <section className="page"><h1>Plus</h1>
     {bloc('Le manga', [['discussion', 'Discussion', 'M4 5h16v11H9l-5 4z'], ['images', 'Créer les images', 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01'], ['liste/decision', 'Décisions', 'M5 12l4 4L19 6'], ['liste/univers', 'Univers', 'M12 3a9 9 0 100 18 9 9 0 000-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18'], ...(ia ? [['avis', 'Avis IA sur le projet', 'M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z']] : [])])}
     {bloc('Outils', [['parametres', 'Sauvegarde et réglages', 'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4'], ['activite', 'Dernières modifications', 'M12 7v5l4 2M21 12a9 9 0 11-3-6.7M21 3v5h-5'], ['importer', 'Importer', 'M12 4v11M7 10l5 5 5-5M5 20h14'], ['corbeille', 'Corbeille', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13']])}</section>;

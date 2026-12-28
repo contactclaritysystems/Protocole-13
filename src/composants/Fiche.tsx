@@ -12,11 +12,11 @@ const extraire = (f: Fiche): Edition => ({ titre: f.titre, resume: f.resume, sta
 const plat = (e: Partial<Edition>) => ({ titre: e.titre ?? '', resume: e.resume ?? '', statut: e.statut ?? '', visibilite: e.visibilite ?? '', parent_id: e.parent_id ?? '', ...(e.donnees ?? {}) }) as Record<string, string>;
 type Brouillon = { version: number; e: Edition };
 
-export function PageFiche({ id }: { id: string }) {
+export function PageFiche({ id, depart }: { id: string; depart?: string }) {
   const { fiches } = useStudio();
   const f = fiches.find((x) => x.id === id);
   const { moi } = useStudio();
-  const [onglet, setOnglet] = useState('fiche'), ia = useIA(), [edite, setEdite] = useState(() => !!lireBrouillon(moi, id));
+  const [onglet, setOnglet] = useState(depart === 'discussion' ? 'discussion' : 'fiche'), ia = useIA(), [edite, setEdite] = useState(() => !!lireBrouillon(moi, id));
   if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
   const onglets = [['fiche', f.type === 'personnage' ? 'Dans le manga' : 'Fiche'], ...(f.type !== 'decision' && f.donnees.categorie !== 'Document source' ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', f.type === 'personnage' ? 'Vraie vie' : 'Espace privé']] : []), ...(ia && !f.supprime_le && f.donnees.categorie !== 'Document source' ? [['avis', 'Avis IA']] : []), ['discussion', 'Discussion']];
