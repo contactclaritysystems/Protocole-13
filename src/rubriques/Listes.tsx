@@ -8,7 +8,7 @@ import { TYPES, type Fiche } from '../lib/types';
 
 export function Liste({ type }: { type: string }) {
   const { fiches } = useStudio();
-  const [q, setQ] = useState(''), [ajout, setAjout] = useState(false);
+  const ia = useIA(), [q, setQ] = useState(''), [ajout, setAjout] = useState(false);
   const T = TYPES[type], l = fiches.filter((f) => f.type === type && !f.supprime_le && (!q || (f.titre + ' ' + f.resume + ' ' + Object.values(f.donnees).join(' ')).toLowerCase().includes(q.toLowerCase())));
   const ferme = (f: Fiche) => f.statut === 'refuse' || f.statut === 'archive';
   // Ce qui est validé d'abord, puis ce qui est encore en travail
@@ -18,6 +18,7 @@ export function Liste({ type }: { type: string }) {
   return <section className="page"><h1>{type === 'saison' ? 'Histoire' : T.pluriel}</h1>
     <div className="ligne"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher" /><button className="rond" aria-label={T.nouveau} aria-expanded={ajout} onClick={() => setAjout(!ajout)}>{ajout ? '×' : '+'}</button></div>
     {ajout && <Ajout type={type} />}
+    {type === 'personnage' && ia && <a className="imaginer" href="#/imaginer"><strong>Imaginer les héros avec l’IA</strong><span>À partir du vrai caractère des enfants</span></a>}
     {type === 'univers' ? <Rayons l={l} ouvert={!!q} /> : groupes.map(([n, g]) => <div key={n} className="enfants">{groupes.length > 1 && <h2>{n}</h2>}{rendre(g, n !== 'Validé')}</div>)}
     {type === 'saison' && <Orphelins />}
     {!l.length && <p className="gris">{q ? 'Aucun résultat.' : 'Rien ici pour l’instant.'}</p>}</section>;

@@ -108,7 +108,7 @@ function Editeur({ f, fini }: { f: Fiche; fini: () => void }) {
   </form>;
 }
 
-// Informations réelles des enfants : jamais dans l'historique, ni sur l'appareil, ni transmises à une IA
+// Informations réelles des enfants : jamais dans l'historique ni sur l'appareil ; envoyées à l'IA seulement par « Imaginer les héros », après relecture
 const REEL: [string, string, string][] = [['prenom_reel', 'Prénom réel', ''], ['age_reel', 'Âge réel', ''], ['personnalite_reelle', 'Personnalité réelle', 'Son caractère, ses qualités, ses défauts'], ['passions_reelles', 'Passions et centres d’intérêt', 'Ce qu’il ou elle aime, ce qui l’occupe'], ['activites_reelles', 'Activités sportives et artistiques', 'Sport, danse, dessin, musique…'], ['famille_reelle', 'Relations familiales', 'Frères, sœurs, cousins, et comment ils s’entendent']];
 function Prive({ f }: { f: Fiche }) {
   const { dire } = useStudio();
@@ -128,7 +128,7 @@ function Prive({ f }: { f: Fiche }) {
     setOccupe(false);
   };
   return <form className="champs" onSubmit={(e) => { e.preventDefault(); enregistrer(); }}>
-    <p className="plein gris">Le véritable enfant. Visible par vous deux seulement, jamais transmis à l’IA.</p>
+    <p className="plein gris">Le véritable enfant. Visible par vous deux seulement. L’IA ne reçoit que la personnalité, les passions et les activités, si vous lancez « Imaginer les héros ».</p>
     {REEL.map(([k, n, aide]) => { const court = !aide, maj = (t: string) => setD({ ...d, [k]: t });
       return <label key={k} className={court ? '' : 'plein'}>{n}{court ? <input autoComplete="off" name={'reel-' + k.length} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} /> : <textarea autoComplete="off" rows={3} placeholder={aide} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} />}
         {k in autre && <span className="alerte">Enregistré entre-temps par l’autre créateur : {autre[k] || 'vide'}</span>}</label>; })}
