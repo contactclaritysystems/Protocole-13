@@ -3,6 +3,7 @@ import { api, traduire } from '../lib/api';
 import { quand, useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, VISIBILITES, type Donnees, type Fiche, type Revision } from '../lib/types';
 import { garderBrouillon, lireBrouillon } from '../lib/appareil';
+import { AvisIA, useIA } from './Avis';
 import { Fil } from './Fil';
 import { Galerie, listeImages } from './Images';
 
@@ -14,10 +15,10 @@ type Brouillon = { version: number; e: Edition };
 export function PageFiche({ id }: { id: string }) {
   const { fiches, membres, nom } = useStudio();
   const f = fiches.find((x) => x.id === id);
-  const [onglet, setOnglet] = useState('fiche');
+  const [onglet, setOnglet] = useState('fiche'), ia = useIA();
   if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
-  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
+  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ...(ia && !f.supprime_le && f.donnees.categorie !== 'Document source' ? [['avis', 'Avis de l’IA']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
   return <section className="page">
     <a className="retour" aria-label="Retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)} onClick={(e) => { if (history.state?.n > 0) { e.preventDefault(); history.back(); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" /></svg></a>
     <h1>{f.titre}</h1>
@@ -26,6 +27,7 @@ export function PageFiche({ id }: { id: string }) {
     {onglet === 'fiche' && <><Editeur key={f.id} f={f} />{T.enfant && <div className="enfants"><h2>{TYPES[T.enfant].pluriel}</h2><Ajout type={T.enfant} parent={f.id} />{enfants.map((x) => <LienFiche key={x.id} f={x} />)}</div>}</>}
     {onglet === 'images' && <Galerie f={f} />}
     {onglet === 'prive' && <Prive f={f} />}
+    {onglet === 'avis' && ia && <AvisIA f={f} />}
     {onglet === 'discussion' && <Fil entite={f.id} />}
     {onglet === 'historique' && <Historique f={f} />}
   </section>;

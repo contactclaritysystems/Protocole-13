@@ -9,6 +9,9 @@ export interface Message { id: string; discussion_id: string; auteur: string | n
 export interface Membre { projet_id: string; user_id: string; nom: string }
 export interface Projet { id: string; titre: string; donnees: Donnees; plafond_ia_mensuel: number }
 
+export interface Avis { id: string; entite_id: string | null; version: number | null; auteur: string | null; question: string; etat: 'en_cours' | 'pret' | 'echec'; cout: number; cree_le: string;
+  contenu: { message?: string; verdict: string; note: number; bien: string[]; pas_bien: string[]; manque: string[]; idee: string } | null }
+
 export const STATUTS: Record<string, string> = { idee: 'Idée', a_verifier: 'À vérifier', proposition: 'Proposition', discussion: 'En discussion', a_valider: 'À valider', valide: 'Validé', refuse: 'Refusé', archive: 'Archivé' };
 export const VISIBILITES: Record<string, string> = { createurs: 'Réservé aux créateurs', public: 'Connu du public' };
 

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_CLE_PUBLIQUE, SUPABASE_URL } from '../config';
-import type { Fiche, Membre, Message, Projet, Revision } from './types';
+import type { Avis, Fiche, Membre, Message, Projet, Revision } from './types';
 
 export const configure = SUPABASE_URL.startsWith('http');
 export const sb = createClient(configure ? SUPABASE_URL : 'https://a-remplir.invalid', SUPABASE_CLE_PUBLIQUE);
@@ -60,6 +60,15 @@ export const api = {
   },
   // Ajoute les réglages manquants sans remplacer ceux qui existent (relus juste avant)
   completerProjet: async (id: string, ajout: Record<string, string>) => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...ajout, ...p.donnees } }).eq('id', id).select()))[0]; },
+  iaInstallee: async () => !(await sb.from('avis_ia').select('id').limit(1)).error,
+  listeAvis: (p: string, entite: string | null) => { const q = sb.from('avis_ia').select('*').eq('projet_id', p); return ok<Avis[]>((entite ? q.eq('entite_id', entite) : q.is('entite_id', null)).order('cree_le', { ascending: false }).limit(20)); },
+  depenseIA: async (p: string) => { const d = new Date(); return (await ok<{ cout: number }[]>(sb.from('avis_ia').select('cout').eq('projet_id', p).gte('cree_le', new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString()))).reduce((s, x) => s + Number(x.cout), 0); },
+  demanderAvis: async (projet: string, fiche: string | null, question: string) => {
+    const { error } = await sb.functions.invoke('avis-ia', { body: { projet, fiche, question } });
+    if (!error) return;
+    const r = (error as { context?: Response }).context, m = r instanceof Response ? (await r.json().catch(() => null))?.message : '';
+    throw new Erreur('IA', r instanceof Response && r.status === 404 && !m?.includes('fiche') ? 'La fonction IA n’est pas encore installée dans Supabase.' : m || 'L’IA n’est pas joignable. Vérifie ta connexion.');
+  },
   exporter: (p: string) => ok<Record<string, unknown>>(sb.rpc('exporter_projet', { p_projet: p })),
   restaurer: (p: string, contenu: object) => ok<{ fiches: number; versions: number; messages: number }>(sb.rpc('restaurer_projet', { p_projet: p, p: contenu })),
   noterSauvegarde: async (p: string, auteur: string, empreinte: string, nombre_fiches: number) => { const { error } = await sb.from('sauvegardes').insert({ projet_id: p, auteur, empreinte, nombre_fiches }); if (error) throw traduire(error); },

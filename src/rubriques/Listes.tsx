@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AvisIA, useIA } from '../composants/Avis';
 import { Portrait } from '../composants/Images';
 import { Ajout, LienFiche, Statut } from '../composants/Fiche';
 import { Fil } from '../composants/Fil';
@@ -33,4 +34,5 @@ export function Corbeille() {
   return <section className="page"><h1>Corbeille</h1><p className="gris">Rien n’est effacé définitivement. Ouvre une fiche pour la récupérer.</p>{l.map((f) => <LienFiche key={f.id} f={f} />)}{!l.length && <p>La corbeille est vide.</p>}</section>;
 }
 export const Discussion = () => <section className="page"><h1>Discussion</h1><Fil entite={null} /></section>;
-export const Plus = () => <section className="page"><h1>Plus</h1>{[['liste/univers', 'Univers'], ['liste/decision', 'Décisions'], ['discussion', 'Discussion'], ['activite', 'Dernières modifications'], ['importer', 'Importer'], ['corbeille', 'Corbeille'], ['parametres', 'Paramètres et sauvegardes']].map(([h, n]) => <a key={h} className="lien-fiche" href={'#/' + h}><strong>{n}</strong></a>)}</section>;
+export function AvisProjet() { const ia = useIA(); return <section className="page"><h1>Avis de l’IA</h1>{ia ? <AvisIA /> : <p>L’IA n’est pas encore installée.</p>}</section>; }
+export function Plus() { const ia = useIA(); return <section className="page"><h1>Plus</h1>{[['liste/univers', 'Univers'], ['liste/decision', 'Décisions'], ['discussion', 'Discussion'], ...(ia ? [['avis', 'Avis de l’IA sur le projet']] : []), ['activite', 'Dernières modifications'], ['importer', 'Importer'], ['corbeille', 'Corbeille'], ['parametres', 'Paramètres et sauvegardes']].map(([h, n]) => <a key={h} className="lien-fiche" href={'#/' + h}><strong>{n}</strong></a>)}</section>; }
