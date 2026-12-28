@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api, traduire } from '../lib/api';
 import { quand, useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, type Donnees, type Fiche, type Revision } from '../lib/types';
@@ -45,13 +45,14 @@ function Lecture({ f, modifier, historique }: { f: Fiche; modifier: () => void; 
   const { poser, dire } = useStudio(), T = TYPES[f.type];
   const [sur, setSur] = useState(''), [occupe, setOccupe] = useState(false);
   const faire = async (g: () => Promise<Fiche>, mot: string) => { setOccupe(true); try { poser(await g()); dire(mot); } catch (x) { const e = traduire(x); if (e.code === 'CONFLIT') { try { poser(await api.fiche(f.id)); } catch { /* le message suffit */ } } dire(e.message); } setOccupe(false); setSur(''); };
-  const suite = SUITE[f.statut], plein = T.champs.filter((c) => f.donnees[c.cle]?.trim() && c.cle !== 'numero'), courts = plein.filter((c) => !c.long), longs = plein.filter((c) => c.long && c.cle !== 'notes'), vides = T.champs.filter((c) => !f.donnees[c.cle]?.trim() && c.cle !== 'numero' && c.cle !== 'notes');
+  const suite = SUITE[f.statut], plein = T.champs.filter((c) => f.donnees[c.cle]?.trim() && c.cle !== 'numero'), courts = plein.filter((c) => !c.long && !c.groupe), longs = plein.filter((c) => c.long && !c.groupe && c.cle !== 'notes'), groupes = [...new Set(plein.flatMap((c) => c.groupe ?? []))], vides = T.champs.filter((c) => !f.donnees[c.cle]?.trim() && c.cle !== 'numero' && c.cle !== 'notes');
   return <article className="lecture">
     {f.donnees.portrait && <div className="grand-portrait"><ImagePrivee chemin={f.donnees.portrait} titre={f.titre} cadre={f.donnees.cadre} /></div>}
     <Statut s={f.statut} />
     {f.resume && !/\(propositions\)\. État :/.test(f.resume) && <p className="chapeau">{f.resume}</p>}
     {courts.length > 0 && <dl className="reperes">{courts.map((c) => <div key={c.cle}><dt>{c.nom}</dt><dd>{f.donnees[c.cle]}</dd></div>)}</dl>}
     {longs.map((c) => <section key={c.cle}><h2>{c.nom}</h2><Texte t={f.donnees[c.cle]} /></section>)}
+    {groupes.map((g) => <section key={g} className="groupe"><h2>{g}</h2>{plein.filter((c) => c.groupe === g).map((c) => <div key={c.cle}><h3>{c.nom}</h3><Texte t={f.donnees[c.cle]} /></div>)}</section>)}
     {vides.length > 0 && <p className="gris">À remplir : {vides.map((c) => c.nom.toLowerCase()).join(', ')}.</p>}
     {f.donnees.notes?.trim() && <details className="notes-fiche"><summary>Notes</summary><Texte t={f.donnees.notes} /></details>}
     {!f.supprime_le && <div className="barre"><button className="fort" onClick={modifier}>Modifier</button>
@@ -102,8 +103,8 @@ function Editeur({ f, fini }: { f: Fiche; fini: () => void }) {
     <label>Statut<select value={e.statut} onChange={(x) => change({ statut: x.target.value })}>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
     {T.parent && <label>{TYPES[T.parent].nom}<select value={e.parent_id ?? ''} onChange={(x) => change({ parent_id: x.target.value || null })}><option value="">Aucun rattachement</option>{parents.map((x) => <option key={x.id} value={x.id}>{x.titre}</option>)}</select></label>}
     {f.type !== 'decision' && <label className="plein">Résumé<textarea rows={3} value={e.resume} onChange={(x) => change({ resume: x.target.value })} /></label>}
-    {(f.type === 'decision' ? [...T.champs].sort((x, y) => +(y.cle === 'reponse') - +(x.cle === 'reponse')).filter((c) => c.cle !== 'numero') : T.champs).map((c) => { const v = e.donnees[c.cle] ?? '', maj = (t: string) => change({ donnees: { ...e.donnees, [c.cle]: t } });
-      return <label key={c.cle} className={c.long ? 'plein' : ''}>{c.nom}{c.long ? <textarea rows={5} value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} /> : c.choix ? <select value={v} onChange={(x) => maj(x.target.value)}><option value="">À définir</option>{[...new Set([...c.choix, ...(projet.donnees[`choix_${f.type}_${c.cle}`]?.split('|') ?? []), ...(v ? [v] : [])])].map((o) => <option key={o}>{o}</option>)}</select> : <input value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} />}</label>; })}
+    {(f.type === 'decision' ? [...T.champs].sort((x, y) => +(y.cle === 'reponse') - +(x.cle === 'reponse')).filter((c) => c.cle !== 'numero') : T.champs).map((c, i, l) => { const v = e.donnees[c.cle] ?? '', maj = (t: string) => change({ donnees: { ...e.donnees, [c.cle]: t } });
+      return <Fragment key={c.cle}>{c.groupe && c.groupe !== l[i - 1]?.groupe && <h2 className="plein">{c.groupe}</h2>}<label className={c.long ? 'plein' : ''}>{c.nom}{c.long ? <textarea rows={5} value={v} placeholder={c.cle === 'exemples' ? 'Une situation, ce qu’il ou elle fait, ce que ça change' : 'À définir'} onChange={(x) => maj(x.target.value)} /> : c.choix ? <select value={v} onChange={(x) => maj(x.target.value)}><option value="">À définir</option>{[...new Set([...c.choix, ...(projet.donnees[`choix_${f.type}_${c.cle}`]?.split('|') ?? []), ...(v ? [v] : [])])].map((o) => <option key={o}>{o}</option>)}</select> : <input value={v} placeholder="À définir" onChange={(x) => maj(x.target.value)} />}</label></Fragment>; })}
     <div className="barre plein coller"><button className="fort" disabled={!b || occupe}>Enregistrer</button><button type="button" onClick={() => { poserB(null); fini(); }}>{b ? 'Annuler mes changements' : 'Fermer'}</button></div>
   </form>;
 }

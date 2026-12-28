@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Statut } from '../composants/Fiche';
+import { completerFiche } from '../composants/Images';
+import { lireBrouillon } from '../lib/appareil';
 import { api, traduire } from '../lib/api';
 import { useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, type Donnees, type Fiche } from '../lib/types';
 
 interface AImporter { type: string; titre: string; statut: string; resume: string; donnees: Donnees; prive?: Donnees }
-interface Contenu { titre: string; projet: Donnees; fiches: AImporter[]; prompts: { fiche: string; nom: string; texte: string }[] }
+interface Contenu { titre: string; projet: Donnees; fiches: AImporter[]; prompts: { fiche: string; nom: string; texte: string }[]; complements: { fiche: string; champs: Donnees }[] }
 const cle = (f: { type: string; titre: string; donnees: Donnees }) => [f.type, f.type === 'video' && f.donnees.numero ? f.donnees.numero : f.titre.trim().toLowerCase()].join('|');
 const textes = (o: unknown): o is Donnees => !!o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => typeof v === 'string');
 
@@ -20,22 +22,36 @@ function lire(t: string): Contenu {
   });
   const prompts = j.prompts ?? [];
   if (!Array.isArray(prompts) || prompts.some((p) => !textes(p) || typeof p.fiche !== 'string' || !p.nom?.trim() || p.nom.length > 80 || !p.texte?.trim() || p.texte.length > 8000)) throw new Error('Un des prompts est illisible : rien n’a été importé.');
-  return { titre: String(j.titre), projet: j.projet ?? {}, fiches: j.fiches, prompts };
+  const complements = j.complements ?? [], permis = new Set(TYPES.personnage.champs.map((c) => c.cle));
+  if (!Array.isArray(complements) || complements.some((x) => typeof x?.fiche !== 'string' || !textes(x.champs) || Object.keys(x.champs).some((k) => !permis.has(k)))) throw new Error('Un des textes est illisible : rien n’a été importé.');
+  return { titre: String(j.titre), projet: j.projet ?? {}, fiches: j.fiches, prompts, complements };
 }
 
 export function Importer() {
-  const { projet, fiches, poser, dire, majProjet } = useStudio();
+  const { projet, fiches, poser, dire, majProjet, moi } = useStudio();
   const [c, setC] = useState<Contenu | null>(null), [erreur, setErreur] = useState(''), [fait, setFait] = useState<number | null>(null), [bilan, setBilan] = useState('');
   const connues = useMemo(() => new Map(fiches.map((f) => [cle(f), f])), [fiches]);
   const nouvelles = c?.fiches.filter((f) => !connues.has(cle(f))).length ?? 0;
   const perso = (n: string) => fiches.find((f) => f.type === 'personnage' && !f.supprime_le && f.titre.trim().toLowerCase() === n.trim().toLowerCase());
-  const perdus = [...new Set(c?.prompts.filter((p) => p.fiche && !perso(p.fiche)).map((p) => p.fiche) ?? [])];
+  const perdus = [...new Set([...(c?.prompts ?? []), ...(c?.complements ?? [])].filter((p) => p.fiche && !perso(p.fiche)).map((p) => p.fiche))];
   // Range chaque prompt dans sa fiche, sans doublon et sans toucher à ceux qui y sont déjà
   const ranger = async () => {
     const actuel = await api.projet(), deja = new Set(Object.entries(actuel?.donnees ?? {}).filter(([k]) => k.startsWith('prompt:')).flatMap(([k, v]) => { try { const g = JSON.parse(v); return [k.split(':')[1] + '|' + g.nom + '|' + g.texte]; } catch { return []; } }));
     const ajout: Record<string, string> = {}, base = Date.now();
     c!.prompts.forEach((p, i) => { const id = p.fiche ? perso(p.fiche)?.id : 'equipe'; if (id && !deja.has([id, p.nom, p.texte].join('|'))) ajout[`prompt:${id}:${crypto.randomUUID()}`] = JSON.stringify({ nom: p.nom, texte: p.texte, date: new Date(base - i).toISOString() }); });
     const n = Object.keys(ajout).length; if (n) majProjet(await api.reglerProjet(projet.id, ajout)); return n;
+  };
+  // Remplit seulement les cases vides, y compris celles d'un brouillon en cours : aucun texte existant n'est remplacé
+  const completer = async () => {
+    let cases = 0, gardees = 0; const validees: string[] = [];
+    for (const x of c!.complements) {
+      const p = perso(x.fiche); if (!p) continue;
+      const f = await api.fiche(p.id), b = lireBrouillon<{ e: { donnees: Donnees } }>(moi, f.id)?.e.donnees ?? {}, vides = Object.entries(x.champs).filter(([k, v]) => v.trim() && !f.donnees[k]?.trim() && !b[k]?.trim());
+      gardees += Object.keys(x.champs).length - vides.length; if (!vides.length) continue;
+      if (f.statut === 'valide') { validees.push(f.titre); continue; }
+      poser(await completerFiche(moi, f, Object.fromEntries(vides))); cases += vides.length;
+    }
+    return `${cases} cases remplies, ${gardees} déjà remplies laissées intactes.${validees.length ? ` Fiche validée, non modifiée : ${validees.join(', ')}.` : ''}`;
   };
   const appliquer = async () => {
     if (!c) return;
@@ -52,18 +68,20 @@ export function Importer() {
         setFait(i + 1);
       }
       if (Object.keys(c.projet).some((k) => !(k in projet.donnees))) majProjet(await api.completerProjet(projet.id, c.projet));
+      const remplies = c.complements.length ? await completer() : '';
       const ranges = c.prompts.length ? await ranger() : 0;
-      setBilan([c.fiches.length > 0 && `${crees} fiches créées, ${gardees} déjà présentes laissées intactes, ${prives} espaces privés remplis.`, c.prompts.length > 0 && `${ranges} prompts rangés, ${c.prompts.length - ranges} déjà présents ou sans fiche.`].filter(Boolean).join(' ')); dire('Import terminé');
+      setBilan([remplies, c.fiches.length > 0 && `${crees} fiches créées, ${gardees} déjà présentes laissées intactes, ${prives} espaces privés remplis.`, c.prompts.length > 0 && `${ranges} prompts rangés, ${c.prompts.length - ranges} déjà présents ou sans fiche.`].filter(Boolean).join(' ')); dire('Import terminé');
     } catch (e) { setErreur(`Import interrompu après ${crees} créations . ${traduire(e).code === 'RESEAU' ? 'Pas de connexion.' : traduire(e).message} Relance-le, il reprendra sans créer de doublon.`); }
     setFait(null);
   };
   return <section className="page"><h1>Importer</h1>
-    <p>Tu verras un aperçu avant d’enregistrer. Une fiche existante n’est jamais modifiée.</p>
+    <p>Tu verras un aperçu avant d’enregistrer. Un texte déjà écrit n’est jamais remplacé.</p>
     <label className="choix-image"><span>{c ? 'Choisir un autre fichier' : 'Choisir le fichier'}</span><input type="file" accept=".json,application/json" disabled={fait !== null} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setErreur(''); setBilan(''); setC(null); try { setC(lire(await f.text())); } catch (x) { setErreur((x as Error).message); } }} /></label>
     {erreur && <p role="alert" className="alerte">{erreur}</p>}
     {bilan && <p role="status"><strong>{bilan}</strong></p>}
-    {c && <><h2>{c.titre}</h2>{c.fiches.length > 0 && <p>{nouvelles} nouvelles fiches sur {c.fiches.length}. Toutes réservées aux créateurs.</p>}{perdus.length > 0 && <p className="alerte">Fiche introuvable : {perdus.join(', ')}. Ses prompts ne seront pas rangés.</p>}
-      {!bilan && <button className="fort" disabled={fait !== null} onClick={appliquer}>{fait !== null ? `Import ${fait} sur ${c.fiches.length}…` : nouvelles ? `Importer ${nouvelles} fiches` : c.prompts.length ? `Ranger ${c.prompts.length} prompts` : 'Vérifier et compléter'}</button>}
+    {c && <><h2>{c.titre}</h2>{c.fiches.length > 0 && <p>{nouvelles} nouvelles fiches sur {c.fiches.length}. Toutes réservées aux créateurs.</p>}{perdus.length > 0 && <p className="alerte">Fiche introuvable : {perdus.join(', ')}. Son contenu ne sera pas rangé.</p>}
+      {!bilan && <button className="fort" disabled={fait !== null} onClick={appliquer}>{fait !== null ? `Import ${fait} sur ${c.fiches.length}…` : nouvelles ? `Importer ${nouvelles} fiches` : c.complements.length ? `Compléter ${c.complements.length} fiches` : c.prompts.length ? `Ranger ${c.prompts.length} prompts` : 'Vérifier et compléter'}</button>}
+      {c.complements.map((x) => <details key={x.fiche} className="apercu"><summary><strong>{x.fiche}</strong><span className="gris">{Object.keys(x.champs).length} cases</span></summary>{Object.entries(x.champs).map(([k, v]) => <div key={k}><b>{nomChamp('personnage', k)}</b><p className="texte-prompt">{v}</p></div>)}</details>)}
       {c.prompts.map((p, i) => <details key={i} className="apercu"><summary><strong>{p.nom}</strong><span className="gris">{p.fiche || 'Équipe'}</span></summary><p className="texte-prompt">{p.texte}</p></details>)}
       {Object.keys(TYPES).map((t) => { const l = c.fiches.filter((f) => f.type === t); return l.length ? <div key={t} className="enfants"><h2>{TYPES[t].pluriel}</h2>{l.map((f) => <details key={cle(f)} className="apercu"><summary><strong>{f.donnees.numero ? f.donnees.numero + '. ' : ''}{f.titre}</strong><Statut s={f.statut} /><span className="gris">{[f.donnees.categorie, connues.has(cle(f)) && 'Existe déjà', f.prive && 'Espace privé'].filter(Boolean).join(', ')}</span></summary>
         {f.resume && <p>{f.resume}</p>}{Object.entries(f.donnees).filter(([k]) => k !== 'categorie' && k !== 'numero').map(([k, v]) => <div key={k}><b>{nomChamp(t, k)}</b><p>{v}</p></div>)}</details>)}</div> : null; })}</>}

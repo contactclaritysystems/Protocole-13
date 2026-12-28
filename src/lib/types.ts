@@ -18,16 +18,19 @@ export interface Avis { id: string; entite_id: string | null; version: number | 
 export const STATUTS: Record<string, string> = { idee: 'Idée', a_verifier: 'À vérifier', proposition: 'Proposition', discussion: 'En discussion', a_valider: 'À valider', valide: 'Validé', refuse: 'Refusé', archive: 'Archivé' };
 export const VISIBILITES: Record<string, string> = { createurs: 'Réservé aux créateurs', public: 'Connu du public' };
 
-export interface Champ { cle: string; nom: string; long?: boolean; choix?: string[] }
+export interface Champ { cle: string; nom: string; long?: boolean; choix?: string[]; groupe?: string }
 export interface TypeContenu { nom: string; pluriel: string; nouveau: string; parent?: string; enfant?: string; champs: Champ[] }
 const notes: Champ = { cle: 'notes', nom: 'Notes', long: true };
+const groupe = (nom: string, l: Champ[]): Champ[] => l.map((c) => ({ ...c, groupe: nom }));
 export const LOOK: Champ[] = [{ cle: 'sexe', nom: 'Fille ou garçon', choix: ['Fille', 'Garçon'] }, { cle: 'silhouette', nom: 'Silhouette', long: true }, { cle: 'cheveux', nom: 'Cheveux', long: true }, { cle: 'visage', nom: 'Yeux et visage', long: true }, { cle: 'tenue', nom: 'Tenue', long: true }, { cle: 'couleurs', nom: 'Couleurs' }, { cle: 'objet', nom: 'Objet fétiche' }, { cle: 'effet', nom: 'Effet visible du pouvoir', long: true }];
 export const TYPES: Record<string, TypeContenu> = {
   decision: { nom: 'Décision', pluriel: 'Décisions', nouveau: 'Nouvelle question à trancher', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'actuel', nom: 'Version actuelle', long: true }, { cle: 'propose', nom: 'Nouvelle version proposée', long: true }, { cle: 'effets', nom: 'Ce que cela change', long: true }, { cle: 'reponse', nom: 'Vos réponses', long: true }, notes] },
   personnage: { nom: 'Personnage', pluriel: 'Personnages', nouveau: 'Nouveau personnage', champs: [
     { cle: 'categorie', nom: 'Catégorie', choix: ['Héros principal', 'Allié', 'Antagoniste', 'Personnage secondaire', 'Créature', 'Version alternative'] },
     { cle: 'age', nom: 'Âge au début de l’histoire' }, { cle: 'role', nom: 'Rôle' }, { cle: 'signature', nom: 'Signature' },
-    { cle: 'personnalite', nom: 'Personnalité', long: true }, { cle: 'envie', nom: 'Ce qu’il ou elle veut', long: true }, { cle: 'defaut', nom: 'Défaut', long: true }, { cle: 'peur', nom: 'Peur', long: true }, { cle: 'pouvoir', nom: 'Pouvoir', long: true }, { cle: 'limite', nom: 'Limite du pouvoir', long: true }, { cle: 'replique', nom: 'Réplique', long: true }, ...LOOK, notes] },
+    ...groupe('Son pouvoir', [{ cle: 'pouvoir', nom: 'Ce qu’il ou elle sait faire', long: true }, { cle: 'exemples', nom: 'Exemples dans l’histoire', long: true }, { cle: 'limite', nom: 'Sa limite', long: true }, LOOK.find((c) => c.cle === 'effet')!]),
+    ...groupe('Son caractère', [{ cle: 'personnalite', nom: 'Personnalité', long: true }, { cle: 'envie', nom: 'Ce qu’il ou elle veut', long: true }, { cle: 'defaut', nom: 'Défaut', long: true }, { cle: 'peur', nom: 'Peur', long: true }, { cle: 'replique', nom: 'Réplique', long: true }]),
+    ...groupe('Son look', LOOK.filter((c) => c.cle !== 'effet')), notes] },
   univers: { nom: 'Univers', pluriel: 'Univers', nouveau: 'Nouvel élément', champs: [
     { cle: 'categorie', nom: 'Catégorie', choix: ['Réalité', 'Lieu', 'Signature', 'Loi de l’univers', 'Organisation', 'Créature', 'Objet', 'Symbole', 'Événement historique', 'Mystère', 'Question non résolue'] }, { cle: 'description', nom: 'Description', long: true }, notes] },
   saison: { nom: 'Saison', pluriel: 'Saisons', nouveau: 'Nouvelle saison', enfant: 'chapitre', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'histoire', nom: 'Histoire détaillée', long: true }, { cle: 'enjeux', nom: 'Enjeux', long: true }, notes] },
