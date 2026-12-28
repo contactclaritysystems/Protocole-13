@@ -56,3 +56,4 @@ button,input,select,textarea,.choix-image{border-radius:10px}.onglets button{bor
 @media(max-width:999px){nav a{font-size:11.5px;letter-spacing:-.01em}}
 @media(min-width:1000px){.coller{bottom:0}.menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .heros a{align-content:start}.heros .portrait,.heros .cadran{aspect-ratio:1;height:auto}
+@media(max-width:719px){.heros{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.heros a{padding:0 8px 10px;font-size:15px}.heros .portrait,.heros .cadran{width:calc(100% + 16px);margin:0 -8px 4px}.heros span{font-size:12.5px}.heros .statut{font-size:11px!important;padding:0 7px;max-width:100%}}
