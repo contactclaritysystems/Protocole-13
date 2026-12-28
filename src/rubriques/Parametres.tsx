@@ -7,15 +7,27 @@ import { useStudio } from '../lib/studio';
 
 export function Parametres() {
   const { projet, moi, nom, fiches, enDirect, dire, relire, majProjet } = useStudio();
-  const [m1, setM1] = useState(''), [m2, setM2] = useState(''), [mr, setMr] = useState(''), [mdp, setMdp] = useState(''), [fichier, setFichier] = useState<File | null>(null), [occupe, setOccupe] = useState(''), [theme, setTheme] = useState(document.documentElement.dataset.theme ?? '');
+  const [m1, setM1] = useState(''), [m2, setM2] = useState(''), [mr, setMr] = useState(''), [mdp, setMdp] = useState(''), [fichier, setFichier] = useState<File | null>(null), [occupe, setOccupe] = useState(''), [prete, setPrete] = useState<{ f: File; empreinte: string; n: number } | null>(null), [theme, setTheme] = useState(document.documentElement.dataset.theme ?? '');
   const faire = async (quoi: string, f: () => Promise<void>) => { setOccupe(quoi); try { await f(); } catch (e) { dire(e instanceof Error && !('code' in e) ? e.message : traduire(e).message); } setOccupe(''); };
   const sauver = () => faire('sauver', async () => {
     const x = await api.exporter(projet.id), { fichier: c, empreinte } = await chiffrer(x, m1);
     // On vérifie que le fichier se relit avant de le déclarer bon
     await dechiffrer(c, m1);
-    const d = new Date(), u = URL.createObjectURL(new Blob([c], { type: 'application/json' })), a = document.createElement('a');
-    a.href = u; a.download = `protocole13-sauvegarde-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
-    await api.noterSauvegarde(projet.id, moi, empreinte, (x.entites as unknown[]).length); setM1(''); setM2(''); dire('Sauvegarde créée et relue. Range le fichier hors du téléphone.');
+    const d = new Date(), titre = `protocole13-sauvegarde-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+    setPrete({ f: new File([c], titre, { type: 'application/json' }), empreinte, n: (x.entites as unknown[]).length }); setM1(''); setM2('');
+  });
+  // Sur téléphone, un téléchargement coupe les requêtes en cours : on passe par la feuille de partage,
+  // et la sauvegarde n'est notée qu'une fois le fichier réellement enregistré
+  const ranger = () => faire('ranger', async () => {
+    const { f, empreinte, n } = prete!;
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f] }); } catch (e) { if ((e as Error).name === 'AbortError') throw new Error('Fichier non enregistré. Réessaie.'); throw e; }
+      await api.noterSauvegarde(projet.id, moi, empreinte, n);
+    } else {
+      await api.noterSauvegarde(projet.id, moi, empreinte, n);
+      const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    }
+    setPrete(null); dire(`Sauvegarde de ${n} fiches enregistrée`);
   });
   return <section className="page"><h1>Paramètres et sauvegardes</h1>
     <p className="gris">Connecté : {nom(moi)}. {enDirect ? 'Synchronisation en direct.' : 'Temps réel coupé, mise à jour toutes les 20 secondes.'}</p>
@@ -24,6 +36,7 @@ export function Parametres() {
     <h2>Sauvegarde complète</h2><p>Fiches, espace privé, liens, versions et discussions, dans un fichier chiffré. Sans le mot de passe, personne ne pourra le relire, même toi : note-le.</p>
     <form className="champs" onSubmit={(e) => { e.preventDefault(); sauver(); }}><label>Mot de passe (12 caractères minimum)<input type="password" autoComplete="new-password" minLength={12} required value={m1} onChange={(e) => setM1(e.target.value)} /></label><label>Répéter<input type="password" autoComplete="new-password" required value={m2} onChange={(e) => setM2(e.target.value)} /></label>
       <div className="barre plein"><button className="fort" disabled={!!occupe || m1.length < 12 || m1 !== m2}>{occupe === 'sauver' ? 'Création…' : 'Créer la sauvegarde'}</button></div></form>
+    {prete && <div className="alerte"><p>Sauvegarde de {prete.n} fiches créée et relue. Il reste à enregistrer le fichier.</p><button className="fort" disabled={!!occupe} onClick={ranger}>Enregistrer le fichier</button></div>}
     <h2>Restaurer</h2><p>Possible seulement dans un projet vide, pour ne jamais écraser votre travail.{fiches.length > 0 && ' Ce projet contient des fiches, la restauration est donc bloquée.'}</p>
     <form className="champs" onSubmit={(e) => { e.preventDefault(); if (fichier) faire('restaurer', async () => { const r = await api.restaurer(projet.id, await dechiffrer(await fichier.text(), mr)); await relire(); dire(`${r.fiches} fiches, ${r.versions} versions et ${r.messages} messages restaurés`); }); }}>
       <label>Fichier<input type="file" accept=".json,application/json" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} /></label><label>Mot de passe<input type="password" autoComplete="off" value={mr} onChange={(e) => setMr(e.target.value)} /></label>
