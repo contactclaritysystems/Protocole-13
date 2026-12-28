@@ -49,6 +49,11 @@ export const api = {
   envoyer: async (p: string, d: string, auteur: string, id: string, texte: string) => { const { error } = await sb.from('messages').insert({ id, projet_id: p, discussion_id: d, auteur, texte }); if (error && (error as { code?: string }).code !== '23505') throw traduire(error); },
   // L'affiche est lue avec le compte connecté : aucun lien public n'existe
   affiche: async (chemin: string) => { const { data, error } = await sb.storage.from('medias-prives').download(chemin); if (error || !data) throw traduire(error); return data; },
+  envoyerImage: async (f: Fiche, image: Blob) => {
+    const chemin = `${f.projet_id}/fiche-${f.id}/${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from('medias-prives').upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '0' }); if (error) throw traduire(error);
+    return chemin;
+  },
   changerAffiche: async (p: Projet, image: Blob) => {
     const chemin = `${p.id}/affiche-${crypto.randomUUID()}.jpg`;
     const { error } = await sb.storage.from('medias-prives').upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '0' }); if (error) throw traduire(error);

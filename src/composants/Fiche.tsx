@@ -4,6 +4,7 @@ import { quand, useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, VISIBILITES, type Donnees, type Fiche, type Revision } from '../lib/types';
 import { garderBrouillon, lireBrouillon } from '../lib/appareil';
 import { Fil } from './Fil';
+import { Galerie, listeImages } from './Images';
 
 interface Edition { titre: string; resume: string; statut: string; visibilite: string; parent_id: string | null; donnees: Donnees }
 const extraire = (f: Fiche): Edition => ({ titre: f.titre, resume: f.resume, statut: f.statut, visibilite: f.visibilite, parent_id: f.parent_id, donnees: f.donnees });
@@ -16,13 +17,14 @@ export function PageFiche({ id }: { id: string }) {
   const [onglet, setOnglet] = useState('fiche');
   if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
-  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
+  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
   return <section className="page">
     <a className="retour" aria-label="Retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)} onClick={(e) => { if (history.state?.n > 0) { e.preventDefault(); history.back(); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" /></svg></a>
     <h1>{f.titre}</h1>
     <p className="gris">{T.nom}. Version {f.version}, {membres.length > 1 ? nom(f.modifie_par) + ', ' : ''}{quand(f.maj)}</p>
     <div className="onglets" role="tablist">{onglets.map(([c, n]) => <button key={c} role="tab" aria-selected={onglet === c} onClick={() => setOnglet(c)}>{n}</button>)}</div>
     {onglet === 'fiche' && <><Editeur key={f.id} f={f} />{T.enfant && <div className="enfants"><h2>{TYPES[T.enfant].pluriel}</h2><Ajout type={T.enfant} parent={f.id} />{enfants.map((x) => <LienFiche key={x.id} f={x} />)}</div>}</>}
+    {onglet === 'images' && <Galerie f={f} />}
     {onglet === 'prive' && <Prive f={f} />}
     {onglet === 'discussion' && <Fil entite={f.id} />}
     {onglet === 'historique' && <Historique f={f} />}
@@ -51,12 +53,12 @@ function Editeur({ f }: { f: Fiche }) {
   const change = (x: Partial<Edition>) => poserB({ version: b?.version ?? f.version, e: { ...e, ...x } });
   const enregistrer = async () => {
     setOccupe(true);
-    try { poser(await api.modifier(f, { ...e, donnees: { ...f.donnees, ...e.donnees } })); poserB(null); dire('Enregistré'); }
+    try { poser(await api.modifier(f, { ...e, donnees: { ...f.donnees, ...e.donnees, images: f.donnees.images ?? '', portrait: f.donnees.portrait ?? '' } })); poserB(null); dire('Enregistré'); }
     catch (x) { const r = traduire(x); if (r.code === 'CONFLIT') { try { poser(await api.fiche(f.id)); } catch { /* le message suffit */ } } dire(r.message); }
     setOccupe(false);
   };
   if (conflit) {
-    const a = plat(base), m = plat(e), diff = [...new Set([...Object.keys(a), ...Object.keys(m)])].filter((k) => (a[k] ?? '') !== (m[k] ?? ''));
+    const a = plat(base), m = plat(e), diff = [...new Set([...Object.keys(a), ...Object.keys(m)])].filter((k) => k !== 'images' && k !== 'portrait' && (a[k] ?? '') !== (m[k] ?? ''));
     const prendre = (k: string) => { const n: Edition = { ...e, donnees: { ...e.donnees } }; if (k in base) (n as unknown as Record<string, unknown>)[k] = (base as unknown as Record<string, unknown>)[k]; else n.donnees[k] = base.donnees[k] ?? ''; poserB({ ...b!, e: n }); };
     return <div className="conflit"><h2>Deux versions à départager</h2><p>{nom(f.modifie_par)} a enregistré cette fiche pendant que tu écrivais. Rien n’est perdu.</p>
       {diff.map((k) => <div key={k} className="compare"><h3>{nomChamp(f.type, k)}</h3><div><b>Version enregistrée</b><p>{a[k] || 'Vide'}</p></div><div className="moi"><b>Ton texte</b><p>{m[k] || 'Vide'}</p></div><button onClick={() => prendre(k)}>Prendre la version enregistrée</button></div>)}
@@ -91,6 +93,8 @@ function Prive({ f }: { f: Fiche }) {
     <div className="barre plein"><button className="fort">Enregistrer</button></div></form>;
 }
 
+// Les chemins de fichiers ne disent rien : on montre un nombre
+const lisible = (k: string, v?: string) => !v ? (k === 'images' ? 'Aucune image' : 'Vide') : k === 'images' ? `${v.split('|').length} image(s)` : k === 'portrait' ? 'Une image de la galerie' : v;
 const ACTIONS: Record<string, string> = { creation: 'Création', modification: 'Modification', restauration: 'Ancienne version rétablie', corbeille: 'Mise à la corbeille', sortie_corbeille: 'Sortie de la corbeille' };
 function Historique({ f }: { f: Fiche }) {
   const { nom, poser, dire } = useStudio();
@@ -100,6 +104,6 @@ function Historique({ f }: { f: Fiche }) {
   return <ol className="historique">{l.map((r) => { const a = plat((r.avant ?? {}) as Partial<Edition>), p = plat(r.apres as Partial<Edition>);
     const diff = r.avant ? Object.keys({ ...a, ...p }).filter((k) => (a[k] ?? '') !== (p[k] ?? '')) : [];
     return <li key={r.id}><strong>Version {r.version}. {ACTIONS[r.action] ?? r.action}</strong><span className="gris">{nom(r.auteur)}, {quand(r.cree_le)}</span>
-      {diff.map((k) => <div className="compare" key={k}><h3>{nomChamp(f.type, k)}</h3><div><b>Avant</b><p>{a[k] || 'Vide'}</p></div><div className="moi"><b>Après</b><p>{p[k] || 'Vide'}</p></div></div>)}
-      {r.version !== f.version && <button onClick={async () => { const x = r.apres as unknown as Edition; try { poser(await api.modifier(f, { titre: x.titre, resume: x.resume, statut: x.statut, visibilite: x.visibilite, donnees: x.donnees, parent_id: x.parent_id }, 'restauration')); dire('Version ' + r.version + ' rétablie'); } catch (e) { dire(traduire(e).message); } }}>Rétablir cette version</button>}</li>; })}</ol>;
+      {diff.map((k) => <div className="compare" key={k}><h3>{nomChamp(f.type, k)}</h3><div><b>Avant</b><p>{lisible(k, a[k])}</p></div><div className="moi"><b>Après</b><p>{lisible(k, p[k])}</p></div></div>)}
+      {r.version !== f.version && <button onClick={async () => { const x = r.apres as unknown as Edition; try { poser(await api.modifier(f, { titre: x.titre, resume: x.resume, statut: x.statut, visibilite: x.visibilite, donnees: { ...x.donnees, images: [...new Set([...listeImages(f), ...(x.donnees.images ?? '').split('|').filter(Boolean)])].join('|'), portrait: f.donnees.portrait || x.donnees.portrait || '' }, parent_id: x.parent_id }, 'restauration')); dire('Version ' + r.version + ' rétablie'); } catch (e) { dire(traduire(e).message); } }}>Rétablir cette version</button>}</li>; })}</ol>;
 }

@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { PageFiche } from './composants/Fiche';
+import { oublierImages } from './composants/Images';
 import { api, configure, sb, traduire } from './lib/api';
 import { FournisseurStudio, Ouverture } from './lib/studio';
 import { TYPES, type Membre, type Projet } from './lib/types';
@@ -22,6 +23,7 @@ export function App() {
   const [p, setP] = useState<{ projet: Projet | null; membres: Membre[] } | null>(null), [erreur, setErreur] = useState(''), [essai, setEssai] = useState(0);
   useEffect(() => { sb.auth.getSession().then(({ data }) => setSession(data.session)); const { data } = sb.auth.onAuthStateChange((_, s) => setSession(s)); return () => data.subscription.unsubscribe(); }, []);
   const moi = session?.user.id;
+  useEffect(() => oublierImages, [moi]);
   useEffect(() => { setP(null); setErreur(''); if (!moi) return; let actif = true; (async () => { const projet = await api.projet(), membres = projet ? await api.membres(projet.id) : []; if (actif) setP({ projet, membres }); })().catch((e) => { if (actif) setErreur(traduire(e).message); }); return () => { actif = false; }; }, [moi, essai]);
   if (!configure) return <Porte><p>Il reste à renseigner l’adresse Supabase du projet.</p></Porte>;
   if (session === undefined) return <Ouverture />;
