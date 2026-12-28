@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Statut } from '../composants/Fiche';
+import { REEL, Statut } from '../composants/Fiche';
 import { completerFiche } from '../composants/Images';
 import { lireBrouillon } from '../lib/appareil';
 import { api, traduire } from '../lib/api';
@@ -7,7 +7,7 @@ import { useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, type Donnees, type Fiche } from '../lib/types';
 
 interface AImporter { type: string; titre: string; statut: string; resume: string; donnees: Donnees; prive?: Donnees }
-interface Contenu { titre: string; projet: Donnees; fiches: AImporter[]; prompts: { fiche: string; nom: string; texte: string }[]; complements: { fiche: string; champs: Donnees }[] }
+interface Contenu { titre: string; projet: Donnees; fiches: AImporter[]; prompts: { fiche: string; nom: string; texte: string }[]; complements: { fiche: string; champs: Donnees; prive?: Donnees }[] }
 const cle = (f: { type: string; titre: string; donnees: Donnees }) => [f.type, f.type === 'video' && f.donnees.numero ? f.donnees.numero : f.titre.trim().toLowerCase()].join('|');
 const textes = (o: unknown): o is Donnees => !!o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => typeof v === 'string');
 
@@ -23,7 +23,7 @@ function lire(t: string): Contenu {
   const prompts = j.prompts ?? [];
   if (!Array.isArray(prompts) || prompts.some((p) => !textes(p) || typeof p.fiche !== 'string' || !p.nom?.trim() || p.nom.length > 80 || !p.texte?.trim() || p.texte.length > 8000)) throw new Error('Un des prompts est illisible : rien n’a été importé.');
   const complements = j.complements ?? [], permis = new Set(TYPES.personnage.champs.map((c) => c.cle));
-  if (!Array.isArray(complements) || complements.some((x) => typeof x?.fiche !== 'string' || !textes(x.champs) || Object.keys(x.champs).some((k) => !permis.has(k)))) throw new Error('Un des textes est illisible : rien n’a été importé.');
+  if (!Array.isArray(complements) || complements.some((x) => typeof x?.fiche !== 'string' || !textes(x.champs) || Object.keys(x.champs).some((k) => !permis.has(k)) || (x.prive && (!textes(x.prive) || Object.keys(x.prive).some((k) => !REEL.some(([r]) => r === k)))))) throw new Error('Un des textes est illisible : rien n’a été importé.');
   return { titre: String(j.titre), projet: j.projet ?? {}, fiches: j.fiches, prompts, complements };
 }
 
@@ -43,15 +43,16 @@ export function Importer() {
   };
   // Remplit seulement les cases vides, y compris celles d'un brouillon en cours : aucun texte existant n'est remplacé
   const completer = async () => {
-    let cases = 0, gardees = 0; const validees: string[] = [];
+    let cases = 0, gardees = 0, reelles = 0; const validees: string[] = [];
     for (const x of c!.complements) {
       const p = perso(x.fiche); if (!p) continue;
+      if (x.prive) { const recent = await api.prive(p.id), v = Object.entries(x.prive).filter(([k, t]) => t.trim() && (!recent?.[k]?.trim() || /^à définir\.?$/i.test(recent[k].trim()))); if (v.length) { await api.enregistrerPrive(p, { ...recent, ...Object.fromEntries(v) }, !!recent); reelles += v.length; } }
       const f = await api.fiche(p.id), b = lireBrouillon<{ e: { donnees: Donnees } }>(moi, f.id)?.e.donnees ?? {}, vides = Object.entries(x.champs).filter(([k, v]) => v.trim() && !f.donnees[k]?.trim() && !b[k]?.trim());
       gardees += Object.keys(x.champs).length - vides.length; if (!vides.length) continue;
       if (f.statut === 'valide') { validees.push(f.titre); continue; }
       poser(await completerFiche(moi, f, Object.fromEntries(vides))); cases += vides.length;
     }
-    return `${cases} cases remplies, ${gardees} déjà remplies laissées intactes.${validees.length ? ` Fiche validée, non modifiée : ${validees.join(', ')}.` : ''}`;
+    return `${cases} cases remplies, ${gardees} déjà remplies laissées intactes.${reelles ? ` ${reelles} cases remplies dans « Vraie vie ».` : ''}${validees.length ? ` Fiche validée, non modifiée : ${validees.join(', ')}.` : ''}`;
   };
   const appliquer = async () => {
     if (!c) return;
@@ -81,7 +82,7 @@ export function Importer() {
     {bilan && <p role="status"><strong>{bilan}</strong></p>}
     {c && <><h2>{c.titre}</h2>{c.fiches.length > 0 && <p>{nouvelles} nouvelles fiches sur {c.fiches.length}. Toutes réservées aux créateurs.</p>}{perdus.length > 0 && <p className="alerte">Fiche introuvable : {perdus.join(', ')}. Son contenu ne sera pas rangé.</p>}
       {!bilan && <button className="fort" disabled={fait !== null} onClick={appliquer}>{fait !== null ? `Import ${fait} sur ${c.fiches.length}…` : nouvelles ? `Importer ${nouvelles} fiches` : c.complements.length ? `Compléter ${c.complements.length} fiches` : c.prompts.length ? `Ranger ${c.prompts.length} prompts` : 'Vérifier et compléter'}</button>}
-      {c.complements.map((x) => <details key={x.fiche} className="apercu"><summary><strong>{x.fiche}</strong><span className="gris">{Object.keys(x.champs).length} cases</span></summary>{Object.entries(x.champs).map(([k, v]) => <div key={k}><b>{nomChamp('personnage', k)}</b><p className="texte-prompt">{v}</p></div>)}</details>)}
+      {c.complements.map((x) => <details key={x.fiche} className="apercu"><summary><strong>{x.fiche}</strong><span className="gris">{Object.keys(x.champs).length} cases{x.prive ? `, ${Object.keys(x.prive).length} dans « Vraie vie »` : ''}</span></summary>{Object.entries(x.champs).map(([k, v]) => <div key={k}><b>{nomChamp('personnage', k)}</b><p className="texte-prompt">{v}</p></div>)}</details>)}
       {c.prompts.map((p, i) => <details key={i} className="apercu"><summary><strong>{p.nom}</strong><span className="gris">{p.fiche || 'Équipe'}</span></summary><p className="texte-prompt">{p.texte}</p></details>)}
       {Object.keys(TYPES).map((t) => { const l = c.fiches.filter((f) => f.type === t); return l.length ? <div key={t} className="enfants"><h2>{TYPES[t].pluriel}</h2>{l.map((f) => <details key={cle(f)} className="apercu"><summary><strong>{f.donnees.numero ? f.donnees.numero + '. ' : ''}{f.titre}</strong><Statut s={f.statut} /><span className="gris">{[f.donnees.categorie, connues.has(cle(f)) && 'Existe déjà', f.prive && 'Espace privé'].filter(Boolean).join(', ')}</span></summary>
         {f.resume && <p>{f.resume}</p>}{Object.entries(f.donnees).filter(([k]) => k !== 'categorie' && k !== 'numero').map(([k, v]) => <div key={k}><b>{nomChamp(t, k)}</b><p>{v}</p></div>)}</details>)}</div> : null; })}</>}

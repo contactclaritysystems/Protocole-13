@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, useRef } from 'react';
 import { api, traduire } from '../lib/api';
 import { quand, useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, type Donnees, type Fiche, type Revision } from '../lib/types';
@@ -110,30 +110,42 @@ function Editeur({ f, fini }: { f: Fiche; fini: () => void }) {
 }
 
 // Informations réelles des enfants : jamais dans l'historique ni sur l'appareil ; envoyées à l'IA seulement par « Imaginer les héros », après relecture
-const REEL: [string, string, string][] = [['prenom_reel', 'Prénom réel', ''], ['age_reel', 'Âge réel', ''], ['personnalite_reelle', 'Personnalité réelle', 'Son caractère, ses qualités, ses défauts'], ['passions_reelles', 'Passions et centres d’intérêt', 'Ce qu’il ou elle aime, ce qui l’occupe'], ['activites_reelles', 'Activités sportives et artistiques', 'Sport, danse, dessin, musique…'], ['famille_reelle', 'Relations familiales', 'Frères, sœurs, cousins, et comment ils s’entendent']];
+export const REEL: [string, string, string][] = [['prenom_reel', 'Prénom réel', ''], ['age_reel', 'Âge réel', ''], ['personnalite_reelle', 'Personnalité réelle', 'Son caractère, ses qualités, ses défauts'], ['passions_reelles', 'Passions et centres d’intérêt', 'Ce qu’il ou elle aime, ce qui l’occupe'], ['activites_reelles', 'Activités sportives et artistiques', 'Sport, danse, dessin, musique…'], ['famille_reelle', 'Relations familiales', 'Frères, sœurs, cousins, et comment ils s’entendent']];
+// Écriture en cours par fiche : la page attend qu'elle finisse avant de relire
+const ecritures = new Map<string, Promise<unknown>>();
 function Prive({ f }: { f: Fiche }) {
   const { dire } = useStudio();
-  const [d, setD] = useState<Donnees | null>(null), [lu, setLu] = useState<Donnees>({}), [autre, setAutre] = useState<Donnees>({}), [occupe, setOccupe] = useState(false);
-  useEffect(() => { api.prive(f.id).then((x) => { setLu(x ?? {}); setD(x ?? {}); }).catch((x) => dire(traduire(x).message)); }, [f.id, dire]);
-  if (!d) return <p className="attente">Ouverture…</p>;
-  if (f.type !== 'personnage') return <><p className="gris">Visible par les deux créateurs seulement. Jamais transmis à une IA.</p><div className="document">{d.document || 'Aucun document.'}</div></>;
-  const changes = REEL.map(([k]) => k).filter((k) => (d[k] ?? '') !== (lu[k] ?? ''));
+  const [d, setD] = useState<Donnees | null>(null), [lu, setLu] = useState<Donnees>({}), [autre, setAutre] = useState<Donnees>({}), [occupe, setOccupe] = useState(false), [rate, setRate] = useState(false);
+  useEffect(() => { let actif = true; (ecritures.get(f.id) ?? Promise.resolve()).then(() => api.prive(f.id)).then((x) => { if (actif) { setLu(x ?? {}); setD(x ?? {}); } }).catch((x) => dire(traduire(x).message)); return () => { actif = false; }; }, [f.id, dire]);
+  const changes = d ? REEL.map(([k]) => k).filter((k) => (d[k] ?? '') !== (lu[k] ?? '')) : [], conflit = Object.keys(autre).length > 0;
   // Relit avant d'écrire et n'enregistre que les champs modifiés : le travail de l'autre créateur est conservé
   const enregistrer = async () => {
-    setOccupe(true);
-    try {
-      const recent = await api.prive(f.id), r = recent ?? {}, croises = changes.filter((k) => (r[k] ?? '') !== (lu[k] ?? '') && (r[k] ?? '') !== (d[k] ?? ''));
-      if (croises.length) { setLu(r); setD({ ...r, ...Object.fromEntries(changes.map((k) => [k, d[k] ?? ''])) }); setAutre(Object.fromEntries(croises.map((k) => [k, r[k] ?? '']))); dire('L’autre créateur a modifié le même champ. Compare, puis enregistre.'); }
-      else { const n = { ...r, ...Object.fromEntries(changes.map((k) => [k, d[k] ?? ''])) }; await api.enregistrerPrive(f, n, !!recent); setLu(n); setD(n); setAutre({}); dire('Enregistré'); }
-    } catch (x) { const e = traduire(x); dire(e.code === 'RESEAU' ? 'Pas de connexion. Reste sur cette page et réessaie.' : e.message); }
-    setOccupe(false);
+    if (!d || !changes.length || ecritures.has(f.id)) return;
+    setOccupe(true); setRate(false);
+    const envoye = Object.fromEntries(changes.map((k) => [k, d[k] ?? '']));
+    const p = (async () => {
+      const recent = await api.prive(f.id), r = recent ?? {}, croises = changes.filter((k) => (r[k] ?? '') !== (lu[k] ?? '') && (r[k] ?? '') !== envoye[k]);
+      if (croises.length) { setLu(r); setD((c) => ({ ...r, ...Object.fromEntries(changes.map((k) => [k, c?.[k] ?? ''])) })); setAutre(Object.fromEntries(croises.map((k) => [k, r[k] ?? '']))); dire('L’autre créateur a modifié le même champ. Compare, puis enregistre.'); return; }
+      const n = { ...r, ...envoye }; await api.enregistrerPrive(f, n, !!recent); setLu(n); setAutre({});
+      // Ce qui a été tapé pendant l'envoi reste à l'écran et partira juste après
+      setD((c) => ({ ...n, ...Object.fromEntries(REEL.map(([k]) => k).filter((k) => c && (c[k] ?? '') !== (envoye[k] ?? lu[k] ?? '')).map((k) => [k, c![k] ?? ''])) }));
+    })();
+    ecritures.set(f.id, p.catch(() => {}));
+    try { await p; } catch (x) { setRate(true); const e = traduire(x); dire(e.code === 'RESEAU' ? 'Pas de connexion. Reste sur cette page et réessaie.' : e.message); }
+    ecritures.delete(f.id); setOccupe(false);
   };
+  // Enregistre tout seul : peu après la frappe, et tout de suite si on quitte l'onglet ou l'application
+  const dernier = useRef(enregistrer), attente = changes.length > 0 && !conflit && !rate && !occupe; dernier.current = async () => { if (changes.length && !conflit) await enregistrer(); };
+  useEffect(() => { if (!attente) return; const t = setTimeout(() => dernier.current(), 700); return () => clearTimeout(t); }, [attente, d]);
+  useEffect(() => { const g = () => { if (document.hidden) dernier.current(); }; document.addEventListener('visibilitychange', g); return () => { document.removeEventListener('visibilitychange', g); dernier.current(); }; }, []);
+  if (!d) return <p className="attente">Ouverture…</p>;
+  if (f.type !== 'personnage') return <><p className="gris">Visible par les deux créateurs seulement. Jamais transmis à une IA.</p><div className="document">{d.document || 'Aucun document.'}</div></>;
   return <form className="champs" onSubmit={(e) => { e.preventDefault(); enregistrer(); }}>
     <p className="plein gris">Le véritable enfant. Visible par vous deux seulement. L’IA ne reçoit que la personnalité, les passions et les activités, si vous lancez « Imaginer les héros ».</p>
     {REEL.map(([k, n, aide]) => { const court = !aide, maj = (t: string) => setD({ ...d, [k]: t });
       return <label key={k} className={court ? '' : 'plein'}>{n}{court ? <input autoComplete="off" name={'reel-' + k.length} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} /> : <textarea autoComplete="off" rows={3} placeholder={aide} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} />}
         {k in autre && <span className="alerte">Enregistré entre-temps par l’autre créateur : {autre[k] || 'vide'}</span>}</label>; })}
-    <div className="barre plein"><button className="fort" disabled={!changes.length || occupe}>Enregistrer</button><span className="gris">{changes.length ? 'Pas encore enregistré. Enregistre avant de quitter cette page.' : ''}</span></div></form>;
+    <div className="barre plein coller">{(conflit || rate) && <button className="fort" disabled={occupe}>{conflit ? 'Garder mon texte' : 'Réessayer'}</button>}<span role="status" className={conflit || rate ? 'alerte' : 'gris'}>{conflit ? 'Pas encore enregistré' : rate ? 'Non enregistré' : changes.length || occupe ? 'Enregistrement…' : 'Enregistré automatiquement'}</span></div></form>;
 }
 
 // Les chemins de fichiers ne disent rien : on montre un nombre

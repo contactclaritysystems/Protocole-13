@@ -11,5 +11,6 @@ with sync_playwright() as p:
     A=sql(f"select id from entites where titre='{N[0]}'");g.goto(U+'#/fiche/'+A);g.click('text=Modifier');print('titres du formulaire',g.locator('.champs h2').all_inner_texts());g.fill('label:has-text("Objet fétiche") input','BROUILLON');g.wait_for_timeout(200)
     for i in range(2):
         g.goto(U+'#/accueil');g.goto(U+'#/importer');g.set_input_files('input[type=file]',F);g.wait_for_selector('.apercu');g.click('button:has-text("Compléter")');g.wait_for_selector('[role=status] strong');print(g.inner_text('[role=status] strong'))
+    print('vraie vie:',sql("select titre,array(select jsonb_object_keys(p.donnees)) from entites_privees p join entites e on e.id=entite_id"))
     print(sql(f"select titre,donnees->>'tenue',left(donnees->>'pouvoir',20),donnees->>'objet',version from entites where titre in ('{N[0]}','{N[1]}')"))
     g.goto(U+'#/fiche/'+A);g.wait_for_timeout(300);print('brouillon gardé',g.input_value('label:has-text("Objet fétiche") input'),'conflit',g.locator('.conflit').count());g.click('button:has-text("Enregistrer")');g.wait_for_selector('.groupe');print(g.locator('.groupe h2').all_inner_texts());g.locator('.groupe').first.scroll_into_view_if_needed();g.wait_for_timeout(200);g.screenshot(path='/tmp/c1.png');print('largeur',g.evaluate('document.documentElement.scrollWidth'),er);b.close()
