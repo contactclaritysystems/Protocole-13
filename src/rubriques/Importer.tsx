@@ -5,7 +5,7 @@ import { useStudio } from '../lib/studio';
 import { nomChamp, STATUTS, TYPES, type Donnees, type Fiche } from '../lib/types';
 
 interface AImporter { type: string; titre: string; statut: string; resume: string; donnees: Donnees; prive?: Donnees }
-interface Contenu { titre: string; projet: Donnees; fiches: AImporter[] }
+interface Contenu { titre: string; projet: Donnees; fiches: AImporter[]; prompts: { fiche: string; nom: string; texte: string }[] }
 const cle = (f: { type: string; titre: string; donnees: Donnees }) => [f.type, f.type === 'video' && f.donnees.numero ? f.donnees.numero : f.titre.trim().toLowerCase()].join('|');
 const textes = (o: unknown): o is Donnees => !!o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => typeof v === 'string');
 
@@ -18,7 +18,9 @@ function lire(t: string): Contenu {
     if (!TYPES[f.type] || TYPES[f.type].parent || !f.titre?.trim() || f.titre.length > 300 || !STATUTS[f.statut] || typeof f.resume !== 'string' || !textes(f.donnees) || (f.prive && !textes(f.prive)) || vus.has(cle(f))) throw new Error(`Fiche ${i + 1} illisible ou en double : rien n’a été importé.`);
     vus.add(cle(f));
   });
-  return { titre: String(j.titre), projet: j.projet ?? {}, fiches: j.fiches };
+  const prompts = j.prompts ?? [];
+  if (!Array.isArray(prompts) || prompts.some((p) => !textes(p) || typeof p.fiche !== 'string' || !p.nom?.trim() || p.nom.length > 80 || !p.texte?.trim() || p.texte.length > 8000)) throw new Error('Un des prompts est illisible : rien n’a été importé.');
+  return { titre: String(j.titre), projet: j.projet ?? {}, fiches: j.fiches, prompts };
 }
 
 export function Importer() {
@@ -26,6 +28,15 @@ export function Importer() {
   const [c, setC] = useState<Contenu | null>(null), [erreur, setErreur] = useState(''), [fait, setFait] = useState<number | null>(null), [bilan, setBilan] = useState('');
   const connues = useMemo(() => new Map(fiches.map((f) => [cle(f), f])), [fiches]);
   const nouvelles = c?.fiches.filter((f) => !connues.has(cle(f))).length ?? 0;
+  const perso = (n: string) => fiches.find((f) => f.type === 'personnage' && !f.supprime_le && f.titre.trim().toLowerCase() === n.trim().toLowerCase());
+  const perdus = [...new Set(c?.prompts.filter((p) => p.fiche && !perso(p.fiche)).map((p) => p.fiche) ?? [])];
+  // Range chaque prompt dans sa fiche, sans doublon et sans toucher à ceux qui y sont déjà
+  const ranger = async () => {
+    const actuel = await api.projet(), deja = new Set(Object.entries(actuel?.donnees ?? {}).filter(([k]) => k.startsWith('prompt:')).flatMap(([k, v]) => { try { const g = JSON.parse(v); return [k.split(':')[1] + '|' + g.nom + '|' + g.texte]; } catch { return []; } }));
+    const ajout: Record<string, string> = {}, base = Date.now();
+    c!.prompts.forEach((p, i) => { const id = p.fiche ? perso(p.fiche)?.id : 'equipe'; if (id && !deja.has([id, p.nom, p.texte].join('|'))) ajout[`prompt:${id}:${crypto.randomUUID()}`] = JSON.stringify({ nom: p.nom, texte: p.texte, date: new Date(base - i).toISOString() }); });
+    const n = Object.keys(ajout).length; if (n) majProjet(await api.reglerProjet(projet.id, ajout)); return n;
+  };
   const appliquer = async () => {
     if (!c) return;
     setErreur(''); setBilan(''); setFait(0);
@@ -41,7 +52,8 @@ export function Importer() {
         setFait(i + 1);
       }
       if (Object.keys(c.projet).some((k) => !(k in projet.donnees))) majProjet(await api.completerProjet(projet.id, c.projet));
-      setBilan(`${crees} fiches créées, ${gardees} déjà présentes laissées intactes, ${prives} espaces privés remplis.`); dire('Import terminé');
+      const ranges = c.prompts.length ? await ranger() : 0;
+      setBilan([c.fiches.length > 0 && `${crees} fiches créées, ${gardees} déjà présentes laissées intactes, ${prives} espaces privés remplis.`, c.prompts.length > 0 && `${ranges} prompts rangés, ${c.prompts.length - ranges} déjà présents ou sans fiche.`].filter(Boolean).join(' ')); dire('Import terminé');
     } catch (e) { setErreur(`Import interrompu après ${crees} créations . ${traduire(e).code === 'RESEAU' ? 'Pas de connexion.' : traduire(e).message} Relance-le, il reprendra sans créer de doublon.`); }
     setFait(null);
   };
@@ -50,8 +62,9 @@ export function Importer() {
     <label className="choix-image"><span>{c ? 'Choisir un autre fichier' : 'Choisir le fichier'}</span><input type="file" accept=".json,application/json" disabled={fait !== null} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setErreur(''); setBilan(''); setC(null); try { setC(lire(await f.text())); } catch (x) { setErreur((x as Error).message); } }} /></label>
     {erreur && <p role="alert" className="alerte">{erreur}</p>}
     {bilan && <p role="status"><strong>{bilan}</strong></p>}
-    {c && <><h2>{c.titre}</h2><p>{nouvelles} nouvelles fiches sur {c.fiches.length}. Toutes réservées aux créateurs.</p>
-      {!bilan && <button className="fort" disabled={fait !== null} onClick={appliquer}>{fait !== null ? `Import ${fait} sur ${c.fiches.length}…` : nouvelles ? `Importer ${nouvelles} fiches` : 'Vérifier et compléter'}</button>}
+    {c && <><h2>{c.titre}</h2>{c.fiches.length > 0 && <p>{nouvelles} nouvelles fiches sur {c.fiches.length}. Toutes réservées aux créateurs.</p>}{perdus.length > 0 && <p className="alerte">Fiche introuvable : {perdus.join(', ')}. Ses prompts ne seront pas rangés.</p>}
+      {!bilan && <button className="fort" disabled={fait !== null} onClick={appliquer}>{fait !== null ? `Import ${fait} sur ${c.fiches.length}…` : nouvelles ? `Importer ${nouvelles} fiches` : c.prompts.length ? `Ranger ${c.prompts.length} prompts` : 'Vérifier et compléter'}</button>}
+      {c.prompts.map((p, i) => <details key={i} className="apercu"><summary><strong>{p.nom}</strong><span className="gris">{p.fiche || 'Équipe'}</span></summary><p className="texte-prompt">{p.texte}</p></details>)}
       {Object.keys(TYPES).map((t) => { const l = c.fiches.filter((f) => f.type === t); return l.length ? <div key={t} className="enfants"><h2>{TYPES[t].pluriel}</h2>{l.map((f) => <details key={cle(f)} className="apercu"><summary><strong>{f.donnees.numero ? f.donnees.numero + '. ' : ''}{f.titre}</strong><Statut s={f.statut} /><span className="gris">{[f.donnees.categorie, connues.has(cle(f)) && 'Existe déjà', f.prive && 'Espace privé'].filter(Boolean).join(', ')}</span></summary>
         {f.resume && <p>{f.resume}</p>}{Object.entries(f.donnees).filter(([k]) => k !== 'categorie' && k !== 'numero').map(([k, v]) => <div key={k}><b>{nomChamp(t, k)}</b><p>{v}</p></div>)}</details>)}</div> : null; })}</>}
   </section>;
