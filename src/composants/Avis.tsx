@@ -26,7 +26,7 @@ export function AvisIA({ f = null }: { f?: Fiche | null }) {
     <p className="gris">L’IA dit ce qui est bien, ce qui ne l’est pas et ce qui manque, avec des idées pour y remédier. Elle ne modifie jamais une fiche.</p>
     <label>Une question précise ? (facultatif)<textarea rows={2} maxLength={1000} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Exemple : est-ce que ça donne envie de voir la suite ?" /></label>
     <button className="fort" disabled={envoi || attente || !l} onClick={demander}>{attente || envoi ? 'Analyse en cours, un instant…' : f ? 'Demander un avis sur cette fiche' : 'Demander un avis sur tout le projet'}</button>
-    <p className="gris">{f ? 'Envoyé : la version enregistrée de cette fiche et un extrait des autres.' : 'Envoyé : un extrait de toutes les fiches.'} Jamais envoyé : l’espace privé, les images et la discussion. Les prénoms réels enregistrés sont remplacés.{depense !== null && ` Dépensé ce mois-ci : ${dollars(depense)} sur ${dollars(Number(projet.plafond_ia_mensuel))}.`}</p>
+    <p className="gris">{f ? 'Envoyé : la version enregistrée de cette fiche et un extrait des autres.' : 'Envoyé : un extrait de toutes les fiches.'} Jamais envoyé : les vraies informations des enfants, les images et la discussion. Les prénoms réels enregistrés sont remplacés.{depense !== null && ` Dépensé ce mois-ci : ${dollars(depense)} sur ${dollars(Number(projet.plafond_ia_mensuel))}.`}</p>
     {l?.map((a, i) => <details key={a.id} className="avis" open={i === 0}><summary>{quand(a.cree_le)}, demandé par {nom(a.auteur)}{a.etat === 'pret' ? `, ${dollars(Number(a.cout))}` : ''}</summary><Contenu a={a} f={f} /></details>)}
     {l && !l.length && <p>Aucun avis pour l’instant.</p>}
   </div>;

@@ -18,7 +18,7 @@ export function PageFiche({ id }: { id: string }) {
   const [onglet, setOnglet] = useState('fiche'), ia = useIA();
   if (!f) return <section className="page"><h1>Fiche introuvable</h1><p>Elle n’existe pas dans ce projet.</p></section>;
   const T = TYPES[f.type], parent = fiches.find((x) => x.id === f.parent_id), enfants = fiches.filter((x) => x.parent_id === f.id && !x.supprime_le);
-  const onglets = [['fiche', 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', 'Espace privé']] : []), ...(ia && !f.supprime_le && f.donnees.categorie !== 'Document source' ? [['avis', 'Avis de l’IA']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
+  const onglets = [['fiche', f.type === 'personnage' ? 'Dans le manga' : 'Fiche'], ...(f.type === 'personnage' || (f.type === 'univers' && f.donnees.categorie !== 'Document source') ? [['images', listeImages(f).length ? `Images (${listeImages(f).length})` : 'Images']] : []), ...(f.type === 'personnage' || f.donnees.categorie === 'Document source' ? [['prive', f.type === 'personnage' ? 'Vraie vie' : 'Espace privé']] : []), ...(ia && !f.supprime_le && f.donnees.categorie !== 'Document source' ? [['avis', 'Avis de l’IA']] : []), ['discussion', 'Discussion'], ['historique', 'Historique']];
   return <section className="page">
     <a className="retour" aria-label="Retour" href={parent ? '#/fiche/' + parent.id : '#/liste/' + (T.parent ? 'saison' : f.type)} onClick={(e) => { if (history.state?.n > 0) { e.preventDefault(); history.back(); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" /></svg></a>
     <h1>{f.titre}</h1>
@@ -68,7 +68,8 @@ function Editeur({ f }: { f: Fiche }) {
   }
   const parents = T.parent ? fiches.filter((x) => x.type === T.parent && !x.supprime_le) : [];
   return <form className="champs" onSubmit={(x) => { x.preventDefault(); enregistrer(); }}>
-    <label className="plein">Titre<input required maxLength={300} value={e.titre} onChange={(x) => change({ titre: x.target.value })} /></label>
+    {f.type === 'personnage' && <p className="plein gris">Le personnage de l’histoire. L’IA peut lire cette page : garde les vraies informations dans « Vraie vie ».</p>}
+    <label className="plein">{f.type === 'personnage' ? 'Nom dans le manga' : 'Titre'}<input required maxLength={300} value={e.titre} onChange={(x) => change({ titre: x.target.value })} /></label>
     <label>Statut<select value={e.statut} onChange={(x) => change({ statut: x.target.value })}>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
     <label>Visibilité<select value={e.visibilite} onChange={(x) => change({ visibilite: x.target.value })}>{Object.entries(VISIBILITES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
     {T.parent && <label>{TYPES[T.parent].nom}<select value={e.parent_id ?? ''} onChange={(x) => change({ parent_id: x.target.value || null })}><option value="">Aucun rattachement</option>{parents.map((x) => <option key={x.id} value={x.id}>{x.titre}</option>)}</select></label>}
@@ -101,7 +102,7 @@ function Prive({ f }: { f: Fiche }) {
     setOccupe(false);
   };
   return <form className="champs" onSubmit={(e) => { e.preventDefault(); enregistrer(); }}>
-    <p className="plein gris">Visible par les deux créateurs seulement. Jamais transmis à une IA, ni ajouté à l’historique.</p>
+    <p className="plein gris">Le véritable enfant, pas le personnage. Visible par les deux créateurs seulement. Jamais transmis à une IA, ni ajouté à l’historique.</p>
     {REEL.map(([k, n, aide]) => { const court = !aide, maj = (t: string) => setD({ ...d, [k]: t });
       return <label key={k} className={court ? '' : 'plein'}>{n}{court ? <input autoComplete="off" name={'reel-' + k.length} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} /> : <textarea autoComplete="off" rows={3} placeholder={aide} value={d[k] ?? ''} onChange={(e) => maj(e.target.value)} />}
         {k in autre && <span className="alerte">Enregistré entre-temps par l’autre créateur : {autre[k] || 'vide'}</span>}</label>; })}
