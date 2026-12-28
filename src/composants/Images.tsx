@@ -3,6 +3,7 @@ import { garderBrouillon, lireBrouillon } from '../lib/appareil';
 import { api, Erreur, traduire } from '../lib/api';
 import { useStudio } from '../lib/studio';
 import type { Fiche } from '../lib/types';
+import { Recadrer, styleCadre } from './Recadrer';
 import { CreerImage, PromptsGardes } from './Prompts';
 import { Cadran, reduireImage } from './Affiche';
 
@@ -14,12 +15,12 @@ function charger(chemin: string) {
   if (!p) { p = api.affiche(chemin).then((b) => URL.createObjectURL(b)); lues.set(chemin, p); p.catch(() => lues.delete(chemin)); }
   return p;
 }
-export function ImagePrivee({ chemin, titre }: { chemin: string; titre: string }) {
+export function ImagePrivee({ chemin, titre, cadre }: { chemin: string; titre: string; cadre?: string }) {
   const [url, setUrl] = useState(''), [rate, setRate] = useState(false);
   useEffect(() => { let actif = true; setUrl(''); setRate(false); charger(chemin).then((u) => { if (actif) setUrl(u); }).catch(() => { if (actif) setRate(true); }); return () => { actif = false; }; }, [chemin]);
-  return url ? <img src={url} alt={titre} /> : <span className="vide">{rate ? 'Image indisponible' : ''}</span>;
+  return url ? <img src={url} alt={titre} style={styleCadre(cadre)} /> : <span className="vide">{rate ? 'Image indisponible' : ''}</span>;
 }
-export const Portrait = ({ f }: { f: Fiche }) => f.donnees.portrait ? <span className="portrait"><ImagePrivee chemin={f.donnees.portrait} titre="" /></span> : <Cadran lettre={f.titre[0]} />;
+export const Portrait = ({ f }: { f: Fiche }) => f.donnees.portrait ? <span className="portrait"><ImagePrivee chemin={f.donnees.portrait} titre="" cadre={f.donnees.cadre} /></span> : <Cadran lettre={f.titre[0]} />;
 // Écrit quelques champs dans la fiche la plus récente, en une seule version ; l'ancien texte reste dans l'historique
 export async function completerFiche(moi: string, f: Fiche, ajout: Record<string, string>) {
   for (let essai = 0; ; essai++) {
@@ -36,20 +37,21 @@ export const listeImages = (f: Fiche) => (f.donnees.images ?? '').split('|').fil
 
 export function Galerie({ f }: { f: Fiche }) {
   const { poser, dire, moi } = useStudio();
-  const [occupe, setOccupe] = useState(''), [grande, setGrande] = useState(''), [sur, setSur] = useState('');
+  const [occupe, setOccupe] = useState(''), [grande, setGrande] = useState(''), [sur, setSur] = useState(''), [aCadrer, setACadrer] = useState<{ chemin: string; url: string } | null>(null);
   const l = listeImages(f), portrait = f.donnees.portrait ?? '';
   // Part toujours de la fiche la plus récente, pour ne perdre aucun ajout de l'autre créateur
-  const changer = async (quoi: (images: string[], portrait: string) => [string[], string]) => {
+  const changer = async (quoi: (images: string[], portrait: string) => [string[], string, string?]) => {
     for (let essai = 0; ; essai++) {
-      const x = await api.fiche(f.id), [images, por] = quoi(listeImages(x), x.donnees.portrait ?? '');
+      const x = await api.fiche(f.id), [images, por, cadre] = quoi(listeImages(x), x.donnees.portrait ?? '');
       try {
-        const n = await api.modifier(x, { donnees: { ...x.donnees, images: images.join('|'), portrait: por } });
+        const n = await api.modifier(x, { donnees: { ...x.donnees, images: images.join('|'), portrait: por, cadre: cadre ?? (por && por === x.donnees.portrait ? x.donnees.cadre ?? '' : '') } });
         const b = lireBrouillon<{ version: number }>(moi, f.id); if (b?.version === x.version) garderBrouillon(moi, f.id, { ...b, version: n.version });
         poser(n); return;
       } catch (e) { if ((e as Erreur).code !== 'CONFLIT' || essai > 3) throw e; }
     }
   };
   const faire = async (quoi: string, g: () => Promise<void>) => { setOccupe(quoi); try { await g(); } catch (e) { dire(e instanceof Error && !(e instanceof Erreur) ? e.message : traduire(e).message); } setOccupe(''); setSur(''); };
+  const cadrer = (c: string) => faire('Un instant…', async () => { setACadrer({ chemin: c, url: await charger(c) }); });
   const ajouter = (fichiers: File[]) => faire('Envoi…', async () => {
     const ok: string[] = []; let rates = 0;
     for (const [i, x] of fichiers.entries()) { setOccupe(`Envoi ${i + 1} sur ${fichiers.length}…`); try { ok.push(await api.envoyerImage(f, await reduireImage(x))); } catch { rates++; } }
@@ -69,11 +71,12 @@ export function Galerie({ f }: { f: Fiche }) {
     <label className="choix-image"><span>{occupe || 'Ajouter des images'}</span><input type="file" multiple accept="image/*" disabled={!!occupe} onChange={(e) => { const x = [...(e.target.files ?? [])]; e.target.value = ''; if (x.length) ajouter(x); }} /></label>
     <div className="galerie">{l.map((c, i) => <figure key={c}>
       <button className="vue" aria-label={`Agrandir l’image ${i + 1}`} onClick={() => setGrande(c)}><ImagePrivee chemin={c} titre={`${f.titre}, image ${i + 1}`} /></button>
-      {f.type === 'personnage' && (c === portrait ? <strong>Portrait officiel</strong> : <button disabled={!!occupe} onClick={() => faire('Un instant…', async () => { await changer((im) => [im, c]); dire('Portrait choisi'); })}>Choisir comme portrait</button>)}
+      {f.type === 'personnage' && <>{c === portrait && <strong>Portrait officiel</strong>}<button disabled={!!occupe} onClick={() => cadrer(c)}>{c === portrait ? 'Recadrer le portrait' : 'Choisir comme portrait'}</button></>}
       <button disabled={!!occupe} onClick={() => sortir(c, i)}>Enregistrer l’image</button>
       <button disabled={!!occupe} onClick={() => { if (sur !== c) { setSur(c); return; } faire('Un instant…', async () => { await changer((im, p) => [im.filter((x) => x !== c), p === c ? '' : p]); dire('Image retirée de la fiche'); }); }}>{sur === c ? 'Confirmer le retrait' : 'Retirer'}</button>
     </figure>)}</div>
     {!l.length && <p>Aucune image.</p>}
+    {aCadrer && <Recadrer url={aCadrer.url} cadre={aCadrer.chemin === portrait ? f.donnees.cadre : undefined} occupe={!!occupe} annuler={() => setACadrer(null)} garder={(cadre) => faire('Un instant…', async () => { await changer((im) => [im, aCadrer.chemin, cadre]); setACadrer(null); dire('Portrait enregistré'); })} />}
     {grande && <button className="plein-ecran" aria-label="Fermer" autoFocus onClick={() => setGrande('')} onKeyDown={(e) => { if (e.key === 'Escape') setGrande(''); }}><ImagePrivee chemin={grande} titre={f.titre} /></button>}
   </div>;
 }
