@@ -3,6 +3,7 @@ import { garderBrouillon, lireBrouillon } from '../lib/appareil';
 import { api, Erreur, traduire } from '../lib/api';
 import { useStudio } from '../lib/studio';
 import type { Fiche } from '../lib/types';
+import { CreerImage } from './Prompts';
 import { Cadran, reduireImage } from './Affiche';
 
 // Les images sont lues avec le compte connecté et gardées en mémoire le temps de la visite, jamais sur l'appareil
@@ -19,6 +20,18 @@ export function ImagePrivee({ chemin, titre }: { chemin: string; titre: string }
   return url ? <img src={url} alt={titre} /> : <span className="vide">{rate ? 'Image indisponible' : ''}</span>;
 }
 export const Portrait = ({ f }: { f: Fiche }) => f.donnees.portrait ? <span className="portrait"><ImagePrivee chemin={f.donnees.portrait} titre="" /></span> : <Cadran lettre={f.titre[0]} />;
+// Écrit quelques champs dans la fiche la plus récente, en une seule version ; l'ancien texte reste dans l'historique
+export async function completerFiche(moi: string, f: Fiche, ajout: Record<string, string>) {
+  for (let essai = 0; ; essai++) {
+    const x = await api.fiche(f.id);
+    if (x.statut === 'valide') throw new Erreur('VALIDE', 'Cette fiche est validée. Passe-la d’abord « En discussion ».');
+    try {
+      const n = await api.modifier(x, { donnees: { ...x.donnees, ...ajout } }), b = lireBrouillon<{ version: number; e: { donnees: Record<string, string> } }>(moi, f.id);
+      if (b?.version === x.version) garderBrouillon(moi, f.id, { ...b, version: n.version, e: { ...b.e, donnees: { ...b.e.donnees, ...ajout } } });
+      return n;
+    } catch (e) { if ((e as Erreur).code !== 'CONFLIT' || essai > 3) throw e; }
+  }
+}
 export const listeImages = (f: Fiche) => (f.donnees.images ?? '').split('|').filter(Boolean);
 
 export function Galerie({ f }: { f: Fiche }) {
@@ -43,12 +56,20 @@ export function Galerie({ f }: { f: Fiche }) {
     if (ok.length) await changer((im, p) => [[...im, ...ok], p]);
     dire(rates ? `${ok.length} ajoutées, ${rates} en échec. Réessaie avec celles qui manquent.` : ok.length > 1 ? `${ok.length} images ajoutées` : 'Image ajoutée');
   });
+  // L'image sort par la feuille de partage du téléphone, ou par un téléchargement sur ordinateur
+  const sortir = (c: string, i: number) => faire('Un instant…', async () => {
+    const x = new File([await api.affiche(c)], `image-${i + 1}.jpg`, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [x] })) { try { await navigator.share({ files: [x] }); } catch (e) { if ((e as Error).name !== 'AbortError') throw e; } return; }
+    const u = URL.createObjectURL(x), a = document.createElement('a'); a.href = u; a.download = x.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+  });
   return <div className="enfants">
+    <CreerImage f={f} />
     <p className="gris">Dessins et créations seulement, pas de vraies photos des enfants.</p>
     <label className="choix-image"><span>{occupe || 'Ajouter des images'}</span><input type="file" multiple accept="image/*" disabled={!!occupe} onChange={(e) => { const x = [...(e.target.files ?? [])]; e.target.value = ''; if (x.length) ajouter(x); }} /></label>
     <div className="galerie">{l.map((c, i) => <figure key={c}>
       <button className="vue" aria-label={`Agrandir l’image ${i + 1}`} onClick={() => setGrande(c)}><ImagePrivee chemin={c} titre={`${f.titre}, image ${i + 1}`} /></button>
-      {c === portrait ? <strong>Portrait officiel</strong> : <button disabled={!!occupe} onClick={() => faire('Un instant…', async () => { await changer((im) => [im, c]); dire('Portrait choisi'); })}>Choisir comme portrait</button>}
+      {f.type === 'personnage' && (c === portrait ? <strong>Portrait officiel</strong> : <button disabled={!!occupe} onClick={() => faire('Un instant…', async () => { await changer((im) => [im, c]); dire('Portrait choisi'); })}>Choisir comme portrait</button>)}
+      <button disabled={!!occupe} onClick={() => sortir(c, i)}>Enregistrer l’image</button>
       <button disabled={!!occupe} onClick={() => { if (sur !== c) { setSur(c); return; } faire('Un instant…', async () => { await changer((im, p) => [im.filter((x) => x !== c), p === c ? '' : p]); dire('Image retirée de la fiche'); }); }}>{sur === c ? 'Confirmer le retrait' : 'Retirer'}</button>
     </figure>)}</div>
     {!l.length && <p>Aucune image.</p>}

@@ -9,7 +9,7 @@ export interface Message { id: string; discussion_id: string; auteur: string | n
 export interface Membre { projet_id: string; user_id: string; nom: string }
 export interface Projet { id: string; titre: string; donnees: Donnees; plafond_ia_mensuel: number }
 
-export interface HerosPropose { id: string; personnalite: string; envie: string; defaut: string; peur: string; pouvoir: string; limite: string; role: string; replique: string; pourquoi: string }
+export type HerosPropose = Record<string, string>
 export interface Creation { id: string; auteur: string | null; etat: 'en_cours' | 'pret' | 'echec'; cout: number; cree_le: string; contenu: { message?: string; equipe: string; alertes: string[]; heros: HerosPropose[] } | null }
 export interface PointAvis { point: string; idees: string[] }
 export interface Avis { id: string; entite_id: string | null; version: number | null; auteur: string | null; question: string; etat: 'en_cours' | 'pret' | 'echec'; cout: number; cree_le: string;
@@ -21,12 +21,13 @@ export const VISIBILITES: Record<string, string> = { createurs: 'Réservé aux c
 export interface Champ { cle: string; nom: string; long?: boolean; choix?: string[] }
 export interface TypeContenu { nom: string; pluriel: string; nouveau: string; parent?: string; enfant?: string; champs: Champ[] }
 const notes: Champ = { cle: 'notes', nom: 'Notes', long: true };
+export const LOOK: Champ[] = [{ cle: 'sexe', nom: 'Fille ou garçon', choix: ['Fille', 'Garçon'] }, { cle: 'silhouette', nom: 'Silhouette', long: true }, { cle: 'cheveux', nom: 'Cheveux', long: true }, { cle: 'visage', nom: 'Yeux et visage', long: true }, { cle: 'tenue', nom: 'Tenue', long: true }, { cle: 'couleurs', nom: 'Couleurs' }, { cle: 'objet', nom: 'Objet fétiche' }, { cle: 'effet', nom: 'Effet visible du pouvoir', long: true }];
 export const TYPES: Record<string, TypeContenu> = {
   decision: { nom: 'Décision', pluriel: 'Décisions', nouveau: 'Nouvelle question à trancher', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'actuel', nom: 'Version actuelle', long: true }, { cle: 'propose', nom: 'Nouvelle version proposée', long: true }, { cle: 'effets', nom: 'Ce que cela change', long: true }, { cle: 'reponse', nom: 'Vos réponses', long: true }, notes] },
   personnage: { nom: 'Personnage', pluriel: 'Personnages', nouveau: 'Nouveau personnage', champs: [
     { cle: 'categorie', nom: 'Catégorie', choix: ['Héros principal', 'Allié', 'Antagoniste', 'Personnage secondaire', 'Créature', 'Version alternative'] },
     { cle: 'age', nom: 'Âge au début de l’histoire' }, { cle: 'role', nom: 'Rôle' }, { cle: 'signature', nom: 'Signature' },
-    { cle: 'personnalite', nom: 'Personnalité', long: true }, { cle: 'envie', nom: 'Ce qu’il ou elle veut', long: true }, { cle: 'defaut', nom: 'Défaut', long: true }, { cle: 'peur', nom: 'Peur', long: true }, { cle: 'pouvoir', nom: 'Pouvoir', long: true }, { cle: 'limite', nom: 'Limite du pouvoir', long: true }, { cle: 'replique', nom: 'Réplique', long: true }, notes] },
+    { cle: 'personnalite', nom: 'Personnalité', long: true }, { cle: 'envie', nom: 'Ce qu’il ou elle veut', long: true }, { cle: 'defaut', nom: 'Défaut', long: true }, { cle: 'peur', nom: 'Peur', long: true }, { cle: 'pouvoir', nom: 'Pouvoir', long: true }, { cle: 'limite', nom: 'Limite du pouvoir', long: true }, { cle: 'replique', nom: 'Réplique', long: true }, ...LOOK, notes] },
   univers: { nom: 'Univers', pluriel: 'Univers', nouveau: 'Nouvel élément', champs: [
     { cle: 'categorie', nom: 'Catégorie', choix: ['Réalité', 'Lieu', 'Signature', 'Loi de l’univers', 'Organisation', 'Créature', 'Objet', 'Symbole', 'Événement historique', 'Mystère', 'Question non résolue'] }, { cle: 'description', nom: 'Description', long: true }, notes] },
   saison: { nom: 'Saison', pluriel: 'Saisons', nouveau: 'Nouvelle saison', enfant: 'chapitre', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'histoire', nom: 'Histoire détaillée', long: true }, { cle: 'enjeux', nom: 'Enjeux', long: true }, notes] },

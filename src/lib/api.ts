@@ -61,16 +61,17 @@ export const api = {
   // Ajoute les réglages manquants sans remplacer ceux qui existent (relus juste avant)
   completerProjet: async (id: string, ajout: Record<string, string>) => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...ajout, ...p.donnees } }).eq('id', id).select()))[0]; },
   iaInstallee: async () => !(await sb.from('avis_ia').select('id').limit(1)).error,
-  listeAvis: (p: string, entite: string | null) => { const q = sb.from('avis_ia').select('*').eq('projet_id', p).neq('question', '#heros'); return ok<Avis[]>((entite ? q.eq('entite_id', entite) : q.is('entite_id', null)).order('cree_le', { ascending: false }).limit(20)); },
+  listeAvis: (p: string, entite: string | null) => { const q = sb.from('avis_ia').select('*').eq('projet_id', p).not('question', 'in', '("#heros","#looks")'); return ok<Avis[]>((entite ? q.eq('entite_id', entite) : q.is('entite_id', null)).order('cree_le', { ascending: false }).limit(20)); },
   depenseIA: async (p: string) => { const d = new Date(); return (await ok<{ cout: number }[]>(sb.from('avis_ia').select('cout').eq('projet_id', p).gte('cree_le', new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString()))).reduce((s, x) => s + Number(x.cout), 0); },
-  listeCreations: (p: string) => ok<Creation[]>(sb.from('avis_ia').select('id,auteur,etat,cout,cree_le,contenu').eq('projet_id', p).eq('question', '#heros').order('cree_le', { ascending: false }).limit(5)),
-  demanderHeros: (projet: string, heros: { id: string; texte: string }[]) => api.appelerIA({ projet, fiche: 'heros', heros }),
+  listeCreations: (p: string, mode: string) => ok<Creation[]>(sb.from('avis_ia').select('id,auteur,etat,cout,cree_le,contenu').eq('projet_id', p).eq('question', '#' + mode).order('cree_le', { ascending: false }).limit(5)),
+  demanderHeros: (projet: string, mode: string, heros: { id: string; texte?: string }[]) => api.appelerIA({ projet, fiche: mode, heros }),
+  reglerProjet: async (id: string, change: Record<string, string>) => { const p = await ok<Projet>(sb.from('projets').select('*').eq('id', id).single()); return (await ok<Projet[]>(sb.from('projets').update({ donnees: { ...p.donnees, ...change } }).eq('id', id).select()))[0]; },
   demanderAvis: (projet: string, fiche: string | null, question: string) => api.appelerIA({ projet, fiche, question }),
   appelerIA: async (body: Record<string, unknown>): Promise<void> => {
     const { error } = await sb.functions.invoke('avis-ia', { body });
     if (!error) return;
     const r = (error as { context?: Response }).context, m = r instanceof Response ? (await r.json().catch(() => null))?.message : '';
-    if (m === 'Demande invalide.' && body.fiche === 'heros') throw new Erreur('IA', 'La fonction IA doit d’abord être mise à jour dans Supabase. Rien n’a été envoyé.');
+    if (m === 'Demande invalide.' && (body.fiche === 'heros' || body.fiche === 'looks')) throw new Erreur('IA', 'La fonction IA doit d’abord être mise à jour dans Supabase. Rien n’a été envoyé.');
     throw new Erreur('IA', r instanceof Response && r.status === 404 && !m?.includes('fiche') ? 'La fonction IA n’est pas encore installée dans Supabase.' : m || 'L’IA n’est pas joignable. Vérifie ta connexion.');
   },
   exporter: (p: string) => ok<Record<string, unknown>>(sb.rpc('exporter_projet', { p_projet: p })),
