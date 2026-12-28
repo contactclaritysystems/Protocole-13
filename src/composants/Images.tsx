@@ -37,7 +37,7 @@ export const listeImages = (f: Fiche) => (f.donnees.images ?? '').split('|').fil
 
 export function Galerie({ f }: { f: Fiche }) {
   const { poser, dire, moi } = useStudio();
-  const [occupe, setOccupe] = useState(''), [grande, setGrande] = useState(''), [sur, setSur] = useState(''), [aCadrer, setACadrer] = useState<{ chemin: string; url: string } | null>(null);
+  const [occupe, setOccupe] = useState(''), [grande, setGrande] = useState(''), [sur, setSur] = useState(''), [menu, setMenu] = useState(''), [aCadrer, setACadrer] = useState<{ chemin: string; url: string } | null>(null);
   const l = listeImages(f), portrait = f.donnees.portrait ?? '';
   // Part toujours de la fiche la plus récente, pour ne perdre aucun ajout de l'autre créateur
   const changer = async (quoi: (images: string[], portrait: string) => [string[], string, string?]) => {
@@ -71,10 +71,14 @@ export function Galerie({ f }: { f: Fiche }) {
     <label className="choix-image"><span>{occupe || 'Ajouter des images'}</span><input type="file" multiple accept="image/*" disabled={!!occupe} onChange={(e) => { const x = [...(e.target.files ?? [])]; e.target.value = ''; if (x.length) ajouter(x); }} /></label>
     <div className="galerie">{l.map((c, i) => <figure key={c}>
       <button className="vue" aria-label={`Agrandir l’image ${i + 1}`} onClick={() => setGrande(c)}><ImagePrivee chemin={c} titre={`${f.titre}, image ${i + 1}`} /></button>
-      {f.type === 'personnage' && <>{c === portrait && <strong>Portrait officiel</strong>}<button disabled={!!occupe} onClick={() => cadrer(c)}>{c === portrait ? 'Recadrer le portrait' : 'Choisir comme portrait'}</button></>}
-      <button disabled={!!occupe} onClick={() => sortir(c, i)}>Enregistrer l’image</button>
-      <button disabled={!!occupe} onClick={() => { if (sur !== c) { setSur(c); return; } faire('Un instant…', async () => { await changer((im, p) => [im.filter((x) => x !== c), p === c ? '' : p]); dire('Image retirée de la fiche'); }); }}>{sur === c ? 'Confirmer le retrait' : 'Retirer'}</button>
+      {f.type === 'personnage' && c === portrait && <span className="etiquette">Portrait</span>}
+      <button className="points" aria-label={`Options de l’image ${i + 1}`} aria-haspopup="menu" disabled={!!occupe} onClick={() => { setSur(''); setMenu(c); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></button>
     </figure>)}</div>
+    {menu && l.includes(menu) && <div className="feuille" onClick={() => setMenu('')} onKeyDown={(e) => { if (e.key === 'Escape') setMenu(''); }}><div role="menu" aria-label="Options de l’image" onClick={(e) => e.stopPropagation()}>
+      {f.type === 'personnage' && <button role="menuitem" autoFocus onClick={() => { setMenu(''); cadrer(menu); }}>{menu === portrait ? 'Recadrer le portrait' : 'Choisir comme portrait'}</button>}
+      <button role="menuitem" disabled={!!occupe} onClick={async () => { await sortir(menu, l.indexOf(menu)); setMenu(''); }}>Enregistrer l’image</button>
+      <button role="menuitem" className="danger" disabled={!!occupe} onClick={() => { if (sur !== menu) { setSur(menu); return; } const c = menu; setMenu(''); faire('Un instant…', async () => { await changer((im, p) => [im.filter((x) => x !== c), p === c ? '' : p]); dire('Image retirée de la fiche'); }); }}>{sur === menu ? 'Confirmer le retrait' : 'Retirer de la fiche'}</button>
+      <button role="menuitem" onClick={() => setMenu('')}>Annuler</button></div></div>}
     {!l.length && <p>Aucune image.</p>}
     {aCadrer && <Recadrer url={aCadrer.url} cadre={aCadrer.chemin === portrait ? f.donnees.cadre : undefined} occupe={!!occupe} annuler={() => setACadrer(null)} garder={(cadre) => faire('Un instant…', async () => { await changer((im) => [im, aCadrer.chemin, cadre]); setACadrer(null); dire('Portrait enregistré'); })} />}
     {grande && <button className="plein-ecran" aria-label="Fermer" autoFocus onClick={() => setGrande('')} onKeyDown={(e) => { if (e.key === 'Escape') setGrande(''); }}><ImagePrivee chemin={grande} titre={f.titre} /></button>}
