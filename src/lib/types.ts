@@ -40,3 +40,11 @@ export const TYPES: Record<string, TypeContenu> = {
   video: { nom: 'Vidéo', pluriel: 'Vidéos', nouveau: 'Nouvelle vidéo', champs: [{ cle: 'numero', nom: 'Numéro' }, { cle: 'type', nom: 'Type', choix: ['Teaser', 'Présentation de personnage', 'Bande-annonce', 'Épisode', 'Extrait', 'Vidéo promotionnelle', 'Making-of'] }, { cle: 'objectif', nom: 'Objectif' }, { cle: 'duree', nom: 'Durée cible' }, { cle: 'format', nom: 'Format', choix: ['9:16', '16:9', '1:1'] }, { cle: 'script', nom: 'Script', long: true }, notes] },
 };
 export const nomChamp = (type: string, cle: string): string => ({ titre: 'Titre', resume: 'Résumé', statut: 'Statut', visibilite: 'Visibilité', tags: 'Tags', parent_id: 'Rattachement', ordre: 'Ordre', corbeille: 'Corbeille', images: 'Images', portrait: 'Portrait officiel', cadre: 'Cadrage du portrait' } as Record<string, string>)[cle] ?? TYPES[type]?.champs.find((c) => c.cle === cle)?.nom ?? cle;
+
+// Passions et activités ne font plus qu'une case. L'ancien texte des activités est ajouté à la suite, jamais perdu
+export function fusionner(d: Record<string, string>): Record<string, string> {
+  const a = (d.activites_reelles ?? '').trim(), p = (d.passions_reelles ?? '').trim(), vide = (t: string) => !t || /^à définir\.?$/i.test(t);
+  if (vide(a)) return d;
+  const deja = p.toLowerCase().includes(a.toLowerCase().replace(/\.$/, ''));
+  return { ...d, passions_reelles: vide(p) ? a : deja ? p : `${p}\n${a}`, activites_reelles: '' };
+}

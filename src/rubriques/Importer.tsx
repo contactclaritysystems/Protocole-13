@@ -23,7 +23,7 @@ function lire(t: string): Contenu {
   const prompts = j.prompts ?? [];
   if (!Array.isArray(prompts) || prompts.some((p) => !textes(p) || typeof p.fiche !== 'string' || !p.nom?.trim() || p.nom.length > 80 || !p.texte?.trim() || p.texte.length > 8000)) throw new Error('Un des prompts est illisible : rien n’a été importé.');
   const complements = j.complements ?? [], permis = new Set(TYPES.personnage.champs.map((c) => c.cle));
-  if (!Array.isArray(complements) || complements.some((x) => typeof x?.fiche !== 'string' || !textes(x.champs) || Object.keys(x.champs).some((k) => !permis.has(k)) || (x.prive && (!textes(x.prive) || Object.keys(x.prive).some((k) => !REEL.some(([r]) => r === k)))))) throw new Error('Un des textes est illisible : rien n’a été importé.');
+  if (!Array.isArray(complements) || complements.some((x) => typeof x?.fiche !== 'string' || !textes(x.champs) || Object.keys(x.champs).some((k) => !permis.has(k)) || (x.prive && (!textes(x.prive) || Object.keys(x.prive).some((k) => k !== 'activites_reelles' && !REEL.some(([r]) => r === k)))))) throw new Error('Un des textes est illisible : rien n’a été importé.');
   return { titre: String(j.titre), projet: j.projet ?? {}, fiches: j.fiches, prompts, complements };
 }
 
