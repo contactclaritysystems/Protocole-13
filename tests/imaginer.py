@@ -3,7 +3,7 @@ import json,os,subprocess
 from playwright.sync_api import sync_playwright
 U='http://localhost:3947/';sql=lambda t:subprocess.run(os.environ['PGC'].split()+['-c',t],capture_output=True,text=True).stdout.strip()
 P=sql('select id from projets')
-for n,s,d in(('Alpha','a_valider','Temps'),('Beta','valide','Vie'),('Gamma','proposition','Espace')):sql(f"""insert into entites(projet_id,type,titre,statut,donnees) values('{P}','personnage','{n}','{s}','{{"categorie":"Héros principal","signature":"{d}","age":"AGE-FICTIF","personnalite":"Ancien texte"}}')""")
+for n,s,d in(('Alpha','a_valider','Temps'),('Beta','valide','Vie'),('Gamma','proposition','Espace')):sql(f"""insert into entites(projet_id,type,titre,statut,donnees) values('{P}','personnage','{n}','{s}','{{"categorie":"Héros principal","signature":"{d}","age":"AGE-FICTIF","pouvoir":"Maëlle arrête la pluie.","notes":"NOTE-PRIVEE","personnalite":"Ancien texte"}}')""")
 sql("""insert into entites_privees(entite_id,projet_id,donnees) select id,projet_id,'{"prenom_reel":"Maëlle","age_reel":"AGE-SECRET","personnalite_reelle":"Maëlle est réservée, elle a 8 ans.\\n\\nRelations connues\\nFRERE-SECRET","passions_reelles":"Dessine avec Tom","activites_reelles":"Danse CLUB-A-EFFACER","famille_reelle":"FAMILLE-SECRET"}' from entites where titre='Alpha'""")
 sql("""insert into entites_privees(entite_id,projet_id,donnees) select id,projet_id,'{"prenom_reel":"Tom","personnalite_reelle":"Très drôle"}' from entites where titre='Beta'""")
 with sync_playwright() as p:
@@ -12,7 +12,7 @@ with sync_playwright() as p:
     g.goto(U+'#/liste/personnage');g.click('.imaginer');g.click('text=Commencer');g.wait_for_selector('.a-relire')
     print('aperçu:',[x.input_value() for x in g.locator('.a-relire textarea').all()]);g.screenshot(path='/tmp/h1.png')
     t=g.locator('.a-relire textarea').nth(0);t.fill(t.input_value().replace(' CLUB-A-EFFACER',''))
-    print('stockage local:',g.evaluate("/réservée|SECRET/.test(JSON.stringify(localStorage)+JSON.stringify(sessionStorage))"))
+    print('texte coupé à l’écran:',g.evaluate("[...document.querySelectorAll('.a-relire textarea')].some(t=>t.scrollHeight>t.clientHeight+4)"));print('stockage local:',g.evaluate("/réservée|SECRET/.test(JSON.stringify(localStorage)+JSON.stringify(sessionStorage))"))
     g.click('text=Envoyer 2 héros');g.wait_for_selector('.proposition',timeout=20000)
     e=json.loads(open('/tmp/envoye.json').read())['messages'][0]['content'];print('interdit envoyé:',[x for x in('Maëlle','Tom','SECRET','8 ans','CLUB','AGE-FICTIF') if x in e],'| utile:', 'réservée' in e,'Dessine avec Beta' in e)
     print('en base:',sql("select question,etat,contenu::text ~ 'réservée|Maëlle' from avis_ia"))

@@ -98,7 +98,7 @@ function Editeur({ f, fini }: { f: Fiche; fini: () => void }) {
   }
   const parents = T.parent ? fiches.filter((x) => x.type === T.parent && !x.supprime_le) : [];
   return <form className="champs" onSubmit={(x) => { x.preventDefault(); enregistrer(); }}>
-    {f.type === 'personnage' && <p className="plein gris">Pas de vraies informations ici : l’IA lit cette page.</p>}
+    {f.type === 'personnage' && <p className="plein gris">Ici, c’est le héros inventé. Le véritable enfant se remplit dans « Vraie vie ».</p>}
     <label className="plein">{f.type === 'personnage' ? 'Nom dans le manga' : 'Titre'}<input required maxLength={300} value={e.titre} onChange={(x) => change({ titre: x.target.value })} /></label>
     <label>Statut<select value={e.statut} onChange={(x) => change({ statut: x.target.value })}>{Object.entries(STATUTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
     {T.parent && <label>{TYPES[T.parent].nom}<select value={e.parent_id ?? ''} onChange={(x) => change({ parent_id: x.target.value || null })}><option value="">Aucun rattachement</option>{parents.map((x) => <option key={x.id} value={x.id}>{x.titre}</option>)}</select></label>}
@@ -110,7 +110,7 @@ function Editeur({ f, fini }: { f: Fiche; fini: () => void }) {
 }
 
 // Informations réelles des enfants : jamais dans l'historique ni sur l'appareil ; envoyées à l'IA seulement par « Imaginer les héros », après relecture
-export const REEL: [string, string, string][] = [['prenom_reel', 'Prénom réel', ''], ['age_reel', 'Âge réel', ''], ['personnalite_reelle', 'Personnalité réelle', 'Son caractère, ses qualités, ses défauts'], ['passions_reelles', 'Passions et centres d’intérêt', 'Ce qu’il ou elle aime, ce qui l’occupe'], ['activites_reelles', 'Activités sportives et artistiques', 'Sport, danse, dessin, musique…'], ['famille_reelle', 'Relations familiales', 'Frères, sœurs, cousins, et comment ils s’entendent']];
+export const REEL: [string, string, string][] = [['prenom_reel', 'Prénom réel', ''], ['age_reel', 'Âge réel', ''], ['personnalite_reelle', 'Personnalité de l’enfant', 'Son caractère, ses qualités, ses défauts'], ['passions_reelles', 'Passions et centres d’intérêt', 'Ce qu’il ou elle aime, ce qui l’occupe'], ['activites_reelles', 'Activités sportives et artistiques', 'Sport, danse, dessin, musique…'], ['famille_reelle', 'Relations familiales', 'Frères, sœurs, cousins, et comment ils s’entendent']];
 // Écriture en cours par fiche : la page attend qu'elle finisse avant de relire
 const ecritures = new Map<string, Promise<unknown>>();
 function Prive({ f }: { f: Fiche }) {

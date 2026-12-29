@@ -9,11 +9,16 @@ const CHAMPS: Record<Mode, [string, string][]> = { looks: LOOK.filter((c) => c.c
 const dollars = (n: number) => n.toFixed(2).replace('.', ',') + ' $';
 const recent = (c: Creation) => Date.now() - +new Date(c.cree_le) < 180000;
 
+// Ce qui est déjà choisi pour le héros part avec, pour que l'IA ne propose pas autre chose
+const DECIDE: [string, string][] = [['pouvoir', 'Pouvoir'], ['limite', 'Limite'], ['objet', 'Objet fétiche'], ['role', 'Rôle'], ['envie', 'Ce que veut le héros'], ['defaut', 'Défaut'], ['peur', 'Peur']];
 // Prépare le texte à relire : ni prénom, ni âge, ni famille
-function preparer(d: Record<string, string> | null, noms: [string, string][]) {
+function preparer(d: Record<string, string> | null, fiche: Record<string, string>, noms: [string, string][]) {
   const net = (t = '') => t.split(/relations connues/i)[0].trim(), dit = (t: string) => t && !/^à définir\.?$/i.test(t);
   const p = net(d?.personnalite_reelle), a = net(d?.passions_reelles), s = net(d?.activites_reelles);
   let t = [dit(p) && `Caractère :\n${p}`, dit(a) && `Aime :\n${a}`, dit(s) && `Activités :\n${s}`].filter(Boolean).join('\n\n');
+  if (!t) return '';
+  const decide = DECIDE.filter(([k]) => dit((fiche[k] ?? '').trim())).map(([k, n]) => `${n} : ${fiche[k].trim().replace(/\s*\n+\s*/g, ' ')}`).join('\n');
+  if (decide) t += `\n\nDéjà choisi pour le héros, à garder :\n${decide}`;
   for (const [reel, heros] of noms) t = t.replace(new RegExp(`(?<!\\p{L})${reel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`, 'giu'), heros);
   return t.replace(/\b\d{1,2} ?ans\b/giu, '[âge retiré]').slice(0, 3000);
 }
@@ -32,7 +37,7 @@ export function Imaginer({ mode }: { mode: Mode }) {
   const relire = async () => {
     try {
       const p = await Promise.all(heros.map(async (f) => [f, await api.prive(f.id)] as const)), noms = p.flatMap(([f, d]) => d?.prenom_reel?.trim() ? [[d.prenom_reel.trim(), f.titre] as [string, string]] : []);
-      setTextes(Object.fromEntries(p.map(([f, d]) => [f.id, preparer(d, noms)]))); setOuvert(true);
+      setTextes(Object.fromEntries(p.map(([f, d]) => [f.id, preparer(d, f.donnees, noms)]))); setOuvert(true);
     } catch (e) { dire(traduire(e).message); }
   };
   const prets = textes ? heros.filter((f) => textes[f.id]?.trim()) : [];
@@ -44,8 +49,8 @@ export function Imaginer({ mode }: { mode: Mode }) {
       {looks && flous.map((f) => <div key={f.id} className="fille-garcon"><strong>{f.titre}</strong>{['Fille', 'Garçon'].map((x) => <button key={x} onClick={() => preciser(f, x)}>{x}</button>)}</div>)}
       <button className="fort" disabled={attente || envoi || !l || (looks && (flous.length > 0 || sansCaractere.length > 0))} onClick={looks ? demanderLooks : relire}>{attente ? 'L’IA imagine, environ une minute…' : derniere ? 'Recommencer avec l’IA' : 'Commencer'}</button></>}
     {echec && !ouvert && <p className="alerte">{echec.contenu?.message ?? 'La demande a échoué.'}</p>}
-    {ouvert && textes && <><h2>Relis avant d’envoyer</h2><p>Voici tout ce qui partira sur les enfants. Les prénoms et âges que le studio connaît sont retirés. Vérifie quand même, et efface tout autre prénom, lien de famille, école, club ou ville.</p>
-      {heros.map((f) => <label key={f.id} className="a-relire"><span><strong>{f.titre}</strong>{!textes[f.id]?.trim() && <span className="gris"> Rien à envoyer. Remplis d’abord « Vraie vie », ou écris ici.</span>}</span><textarea rows={3} maxLength={3000} autoComplete="off" value={textes[f.id] ?? ''} onChange={(e) => setTextes({ ...textes, [f.id]: e.target.value })} /></label>)}
+    {ouvert && textes && <><h2>Relis avant d’envoyer</h2><p>De « Vraie vie », l’IA reçoit <strong>la personnalité, les passions et les activités</strong>. Du manga, elle reçoit ce que vous avez déjà choisi : pouvoir, limite, objet…</p><p><strong>Jamais envoyés :</strong> le prénom, l’âge réel et la famille.</p><p className="gris">Vérifie quand même les textes, et efface tout autre prénom, lien de famille, école, club ou ville.</p>
+      {heros.map((f) => <label key={f.id} className="a-relire"><span><strong>{f.titre}</strong>{!textes[f.id]?.trim() && <span className="gris"> Rien à envoyer. Remplis d’abord « Vraie vie », ou écris ici.</span>}</span><textarea className="entier" rows={6} maxLength={3000} autoComplete="off" value={textes[f.id] ?? ''} onChange={(e) => setTextes({ ...textes, [f.id]: e.target.value })} /></label>)}
       {prets.length > 0 && prets.length < heros.length && <p className="alerte">L’équipe est incomplète : {heros.length - prets.length} héros sans texte ne seront pas imaginés.</p>}
       <div className="barre coller"><button className="fort" disabled={envoi || !prets.length} onClick={envoyer}>{envoi ? 'Envoi…' : `Envoyer ${prets.length} héros`}</button><button onClick={() => { setOuvert(false); setTextes(null); }}>Annuler</button></div></>}
     {!ouvert && derniere?.contenu && <><p className="gris">{quand(derniere.cree_le)}, demandé par {nom(derniere.auteur)}, {dollars(Number(derniere.cout))}</p>

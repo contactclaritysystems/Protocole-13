@@ -29,7 +29,7 @@ export const TYPES: Record<string, TypeContenu> = {
     { cle: 'categorie', nom: 'Catégorie', choix: ['Héros principal', 'Allié', 'Antagoniste', 'Personnage secondaire', 'Créature', 'Version alternative'] },
     { cle: 'age', nom: 'Âge au début de l’histoire' }, { cle: 'role', nom: 'Rôle' }, { cle: 'signature', nom: 'Signature' },
     ...groupe('Son pouvoir', [{ cle: 'pouvoir', nom: 'Ce qu’il ou elle sait faire', long: true }, { cle: 'exemples', nom: 'Exemples dans l’histoire', long: true }, { cle: 'limite', nom: 'Sa limite', long: true }, LOOK.find((c) => c.cle === 'effet')!]),
-    ...groupe('Son caractère', [{ cle: 'personnalite', nom: 'Personnalité', long: true }, { cle: 'envie', nom: 'Ce qu’il ou elle veut', long: true }, { cle: 'defaut', nom: 'Défaut', long: true }, { cle: 'peur', nom: 'Peur', long: true }, { cle: 'replique', nom: 'Réplique', long: true }]),
+    ...groupe('Son caractère', [{ cle: 'personnalite', nom: 'Personnalité du héros', long: true }, { cle: 'envie', nom: 'Ce qu’il ou elle veut', long: true }, { cle: 'defaut', nom: 'Défaut', long: true }, { cle: 'peur', nom: 'Peur', long: true }, { cle: 'replique', nom: 'Réplique', long: true }]),
     ...groupe('Son look', LOOK.filter((c) => c.cle !== 'effet')), notes] },
   univers: { nom: 'Univers', pluriel: 'Univers', nouveau: 'Nouvel élément', champs: [
     { cle: 'categorie', nom: 'Catégorie', choix: ['Réalité', 'Lieu', 'Signature', 'Loi de l’univers', 'Organisation', 'Créature', 'Objet', 'Symbole', 'Événement historique', 'Mystère', 'Question non résolue'] }, { cle: 'description', nom: 'Description', long: true }, notes] },
